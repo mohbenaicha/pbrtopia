@@ -1,4 +1,5 @@
 import type { LiftRect } from './highlightBounds';
+import { MAX_WRAP_REACH } from './placement';
 
 /** Clone R20: bytes a lifted texel costs: colour 4, surface 4, normal 4, fade 1 and the blur's intermediate 1. */
 export const LAYER_BYTES_PER_TEXEL = 14;
@@ -18,11 +19,12 @@ export function fadeRadiusTexels(hardness: number, size: number, side: number): 
 export type Liftability = 'ok' | 'empty' | 'too-large';
 
 /**
- * Clone R6: whether a highlight's lift rectangle (null when there is no highlight) can become a copy: its diagonal must not exceed the picture side (so a copy
- * at scale 1 lands within one picture width, R9a) and its layer must fit the budget (R20).
+ * Clone R6: whether a highlight's lift rectangle (null when there is no highlight) can become a copy: its diagonal must not exceed twice the wrap reach of
+ * R9a times the picture side (so a copy at scale 1 is within its own scale limit) and its layer must fit the budget (R20). A rectangle inside the picture
+ * always passes the first test, so in practice the budget decides.
  */
 export function liftability(rect: LiftRect | null, side: number): Liftability {
   if (rect === null) return 'empty';
-  if (Math.hypot(rect.w, rect.h) > side) return 'too-large';
+  if (Math.hypot(rect.w, rect.h) > 2 * MAX_WRAP_REACH * side) return 'too-large';
   return rect.w * rect.h * LAYER_BYTES_PER_TEXEL > LAYER_BUDGET_BYTES ? 'too-large' : 'ok';
 }

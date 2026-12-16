@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, clampScale, copyRects, cornersOf, frameOf, isMoved, MAX_SCALE, MIN_SCALE, maxScaleOf, startPlacement, wrappedCopies, type Placement } from '@mat/compositing/clone/plan/placement';
+import { boundsOf, clampScale, copyRects, cornersOf, frameOf, isMoved, MAX_SCALE, MAX_WRAPPED_COPIES, MIN_SCALE, maxScaleOf, startPlacement, wrappedCopies, type Placement } from '@mat/compositing/clone/plan/placement';
 
 const frame = { w: 0.2, h: 0.1 };
 const at = (cx: number, cy: number, scale = 1, angle = 0): Placement => ({ cx, cy, scale, angle });
@@ -26,24 +26,46 @@ describe('placement (clone R9, R9a, R11)', () => {
     near(box.x1 - box.x0, 0.1); near(box.y1 - box.y0, 0.2);
   });
 
-  it('TestCloneR9a_the_scale_is_limited_to_a_quarter_and_to_what_keeps_the_half_diagonal_within_half_the_picture', () => {
+  it('TestCloneR9a_the_scale_is_limited_to_a_quarter_and_to_what_keeps_the_half_diagonal_within_one_picture', () => {
     expect(MIN_SCALE).toBe(0.25);
     expect(MAX_SCALE).toBe(10);
-    near(maxScaleOf(frame), 0.5 / (Math.hypot(0.2, 0.1) / 2));
+    near(maxScaleOf(frame), 1 / (Math.hypot(0.2, 0.1) / 2));
     expect(maxScaleOf({ w: 0.01, h: 0.01 })).toBe(10);
     expect(clampScale(frame, 0.1)).toBe(0.25);
     expect(clampScale(frame, 100)).toBeCloseTo(maxScaleOf(frame), 9);
     expect(clampScale(frame, 2)).toBe(2);
   });
 
-  it('TestCloneR9a_at_the_largest_scale_a_copy_at_any_turn_lands_within_one_picture_so_at_most_four_instances', () => {
-    for (let angle = 0; angle < Math.PI; angle += 0.2) {
-      const placement = at(0.3, 0.9, maxScaleOf(frame), angle);
-      const box = boundsOf(frame, placement);
-      expect(box.x1 - box.x0).toBeLessThanOrEqual(1 + 1e-9);
-      expect(box.y1 - box.y0).toBeLessThanOrEqual(1 + 1e-9);
-      expect(wrappedCopies(frame, placement).length).toBeLessThanOrEqual(4);
+  it('TestCloneR9a_at_the_largest_scale_a_copy_at_any_turn_lands_within_two_pictures_so_at_most_nine_instances', () => {
+    expect(MAX_WRAPPED_COPIES).toBe(9);
+    for (const f of [frame, { w: 1, h: 1 }, { w: 0.9, h: 0.1 }]) {
+      for (let angle = 0; angle < Math.PI; angle += 0.2) {
+        for (const [cx, cy] of [[0.3, 0.9], [0.5, 0.5], [0, 0], [0.99, 0.01], [0.5, 0.02]] as const) {
+          const placement = at(cx, cy, maxScaleOf(f), angle);
+          const box = boundsOf(f, placement);
+          expect(box.x1 - box.x0).toBeLessThanOrEqual(2 + 1e-9);
+          expect(box.y1 - box.y0).toBeLessThanOrEqual(2 + 1e-9);
+          expect(wrappedCopies(f, placement).length).toBeLessThanOrEqual(MAX_WRAPPED_COPIES);
+        }
+      }
     }
+  });
+
+  it('TestCloneR9a_a_lift_never_starts_above_its_own_scale_limit_for_any_box_inside_the_picture', () => {
+    for (const f of [{ w: 1, h: 1 }, { w: 1, h: 0.05 }, { w: 0.7, h: 0.7 }, { w: 0.01, h: 0.01 }]) {
+      expect(maxScaleOf(f)).toBeGreaterThanOrEqual(1); // so the copy that sits exactly over its source (scale 1) is not clamped on its first move
+      expect(clampScale(f, 1)).toBe(1);
+    }
+  });
+
+  it('TestCloneR11_a_big_copy_has_an_instance_for_every_picture_tile_its_box_touches', () => {
+    const big = { w: 1, h: 1 };
+    const placement = at(0.5, 0.5, 1.4, 0); // a box 1.4 wide: it spills over every edge
+    const copies = wrappedCopies(big, placement);
+    expect(copies).toHaveLength(9);
+    const sample = (x: number, y: number): boolean => copies.some((copy) => Math.abs(x - copy.cx) <= 0.7 && Math.abs(y - copy.cy) <= 0.7);
+    for (let x = 0; x < 1; x += 0.05) for (let y = 0; y < 1; y += 0.05) expect(sample(x, y)).toBe(true); // every picture point under the box is drawn by some instance
+    expect(copyRects(big, placement, 100)).toHaveLength(9);
   });
 
   it('TestCloneR11_a_copy_inside_the_picture_has_one_instance_and_one_near_an_edge_has_two_or_four', () => {

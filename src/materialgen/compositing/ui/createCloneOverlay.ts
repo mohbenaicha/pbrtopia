@@ -4,13 +4,13 @@ import {
 } from 'three';
 import type { HighlightShape } from '../clone/gpu/cloneShaders';
 import type { FloatingView } from '../clone/createCloneEngine';
-import { wrappedCopies } from '../clone/plan/placement';
+import { MAX_WRAPPED_COPIES, wrappedCopies } from '../clone/plan/placement';
 
 const RING_RADIUS = 0.012;
 const PREVIEW_OPACITY = 0.6; // clone R16: the floating copy is shown at 60 % of fade x Strength
 const GHOST_OPACITY = 0.35; // clone R3
 const TINT_OPACITY = 0.35;
-const MAX_COPIES = 4;
+const MAX_COPIES = MAX_WRAPPED_COPIES; // clone R11: the preview draws every instance
 const LINE_WIDTH = 0.004; // picture units: the preview line's full width, rim included
 
 // All three draws are in the Plane's own frame: a picture coordinate (plane uv x tiling) becomes `picture / tiling - 0.5`.

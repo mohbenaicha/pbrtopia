@@ -28,10 +28,15 @@ describe('liftability (clone R6, R20)', () => {
     expect(liftability({ x: 0, y: 0, w: 300, h: 300 }, side)).toBe('ok');
   });
 
-  it('TestCloneR6_a_diagonal_longer_than_the_picture_side_is_too_large_so_the_copy_could_not_land_in_one_picture_width', () => {
-    expect(liftability({ x: 0, y: 0, w: side, h: 300 }, side)).toBe('too-large');
-    expect(liftability({ x: 0, y: 0, w: 724, h: 724 }, side)).toBe('ok'); // diagonal 1023.9
-    expect(liftability({ x: 0, y: 0, w: 730, h: 730 }, side)).toBe('too-large'); // diagonal 1032
+  it('TestCloneR6_a_diagonal_up_to_twice_the_picture_side_can_be_lifted_so_a_long_diagonal_stroke_is_not_refused', () => {
+    expect(liftability({ x: 0, y: 0, w: side, h: 300 }, side)).toBe('ok');
+    expect(liftability({ x: 0, y: 0, w: 730, h: 730 }, side)).toBe('ok'); // diagonal 1032, refused before 2026-12-16
+    expect(liftability({ x: 0, y: 0, w: side, h: side }, side)).toBe('ok'); // the whole picture: diagonal 1448
+    expect(liftability({ x: 0, y: 0, w: 1448, h: 1448 }, side)).toBe('ok'); // diagonal 2047.7
+  });
+
+  it('TestCloneR6_a_diagonal_longer_than_twice_the_picture_side_is_too_large', () => {
+    expect(liftability({ x: 0, y: 0, w: 1460, h: 1460 }, side)).toBe('too-large'); // diagonal 2064.8, far inside the memory budget
   });
 
   it('TestCloneR20_a_rect_over_the_layer_budget_is_too_large_at_14_bytes_a_texel', () => {

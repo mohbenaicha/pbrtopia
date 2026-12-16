@@ -61,7 +61,9 @@ describe('dragPlacement (clone R9, R11)', () => {
   it('TestCloneR9a_the_scale_never_leaves_its_limits', () => {
     const drag = beginDrag({ kind: 'corner', index: 2 }, { x: 0.6, y: 0.55 }, start);
     expect(dragTo(drag, { x: 0.5001, y: 0.5001 }, frame).scale).toBe(0.25);
-    expect(dragTo(drag, { x: 5, y: 5 }, frame).scale).toBeCloseTo(maxScaleOf(frame), 9);
+    expect(dragTo(drag, { x: 5, y: 5 }, frame).scale).toBeCloseTo(6.3245553, 6); // the pointer's picture point wraps to (0, 0): 0.707 from the centre, still under the cap
+    const big = { w: 0.5, h: 0.4 }; // its cap (1 / half-diagonal 0.32 = 3.1) is reachable from a wrapped pointer
+    expect(dragTo(drag, { x: 5, y: 5 }, big).scale).toBeCloseTo(maxScaleOf(big), 9);
   });
 
   it('TestCloneR9_dragging_the_rotation_handle_turns_the_copy_by_the_angle_the_pointer_swept', () => {
