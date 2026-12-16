@@ -6,6 +6,8 @@ import { runPngJob, type PngJobKind } from '../../../../src/materialgen/maps/png
 import { startPngJob } from '../../../../src/materialgen/maps/png/worker/startPngJob';
 import type { WorkerJobHandle } from '@shared/workerJob';
 
+const FAST = { effort: 'fast' } as const;
+
 const picture = (width: number, height: number): PixelImage => {
   const data = new Uint8Array(width * height * 4);
   for (let i = 0; i < data.length; i += 1) data[i] = (i * 7) & 255;
@@ -28,7 +30,7 @@ describe('materialgen/maps R60 PNG jobs', () => {
   it('R60 runPngJob encodes to the same bytes as the codec, and decodes them back', () => {
     const image = picture(4, 3);
     const bytes = runPngJob('encode', { image });
-    expect(bytes).toEqual(encodePng(image));
+    expect(bytes).toEqual(encodePng(image, FAST)); // R75: a stored working copy is encoded fast
     const decoded = runPngJob('decode', { bytes, maxSide: 100 });
     expect(decoded).toEqual({ ok: true, image });
   });
@@ -47,7 +49,7 @@ describe('materialgen/maps R60 PNG jobs', () => {
     vi.stubGlobal('Worker', undefined);
     try {
       const image = picture(4, 4);
-      await expect(startPngJob('encode', { image })).resolves.toEqual(encodePng(image));
+      await expect(startPngJob('encode', { image })).resolves.toEqual(encodePng(image, FAST));
     } finally {
       vi.unstubAllGlobals();
     }
@@ -59,7 +61,7 @@ describe('materialgen/maps R60 encodeResizedPngBlob', () => {
     const image: PixelImage = { width: 6, height: 4, channels: 3, data: Uint8Array.from({ length: 72 }, (_, i) => (i * 11) & 255) };
     for (const normal of [false, true]) {
       const bytes = runPngJob('resizeEncode', { image, side: 8, normal });
-      expect(bytes).toEqual(encodePng(resampleToSquare(image, 8, { normal })));
+      expect(bytes).toEqual(encodePng(resampleToSquare(image, 8, { normal }), FAST));
     }
   });
 
@@ -69,7 +71,7 @@ describe('materialgen/maps R60 encodeResizedPngBlob', () => {
     const side = 513; // 513 x 513 is over the limit although the source is tiny
     const blob = await encodeResizedPngBlob(image, side, { normal: false }, { createWorker: () => worker });
     expect(worker.postMessage).toHaveBeenCalledOnce();
-    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(resampleToSquare(image, side)));
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(resampleToSquare(image, side), FAST));
   });
 
   it('R60 a large source reduced to a small result is also done in the worker', async () => {
@@ -84,7 +86,7 @@ describe('materialgen/maps R60 encodeResizedPngBlob', () => {
     const image = picture(16, 16);
     const blob = await encodeResizedPngBlob(image, 32, { normal: false }, { createWorker });
     expect(createWorker).not.toHaveBeenCalled();
-    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(resampleToSquare(image, 32)));
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(resampleToSquare(image, 32), FAST));
   });
 });
 
@@ -96,7 +98,7 @@ describe('materialgen/maps R60 encodePngBlob and decodePngOffThread', () => {
     expect(worker.postMessage).toHaveBeenCalledOnce();
     expect(worker.terminate).toHaveBeenCalledOnce();
     expect(blob.type).toBe('image/png');
-    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(image));
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(image, FAST));
   });
 
   it('R60 a small picture is encoded in the page, with no worker made', async () => {
@@ -104,7 +106,7 @@ describe('materialgen/maps R60 encodePngBlob and decodePngOffThread', () => {
     const image = picture(16, 16);
     const blob = await encodePngBlob(image, { createWorker });
     expect(createWorker).not.toHaveBeenCalled();
-    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(image));
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(encodePng(image, FAST));
   });
 
   it('R60 a large PNG is decoded in the worker; a small one in the page', async () => {

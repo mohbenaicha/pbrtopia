@@ -33,4 +33,21 @@ describe('materialgen/compositing picture bytes (R20 R22)', () => {
     expect(imageFromRgba(rgba, 2, 1, 4).data).toEqual(rgba);
     expect(Array.from(imageFromGrey(Uint8Array.from([5, 6]), 2, 1).data)).toEqual([5, 6]);
   });
+
+  it('R78 rebuilding a picture from RGBA bytes drops the alpha of a 3 channel one, for odd sizes and every byte value', () => {
+    for (const [width, height] of [[1, 1], [3, 5], [7, 1], [1, 9], [17, 13]] as const) {
+      const count = width * height;
+      const rgba = Uint8Array.from({ length: count * 4 }, (_, index) => (index * 53 + (index % 5 === 0 ? 255 : 0)) & 255);
+      const rgb = imageFromRgba(rgba, width, height, 3);
+      expect([rgb.width, rgb.height, rgb.channels, rgb.data.length]).toEqual([width, height, 3, count * 3]);
+      for (let pixel = 0; pixel < count; pixel += 1) expect(Array.from(rgb.data.subarray(pixel * 3, pixel * 3 + 3))).toEqual(Array.from(rgba.subarray(pixel * 4, pixel * 4 + 3)));
+      const rgbaCopy = imageFromRgba(rgba, width, height, 4);
+      expect(rgbaCopy.data).toEqual(rgba);
+      expect(rgbaCopy.data).not.toBe(rgba); // a copy, so later painting cannot change the stored picture
+    }
+  });
+
+  it('R78 an empty picture gives no bytes', () => {
+    expect(imageFromRgba(new Uint8Array(0), 0, 0, 3).data.length).toBe(0);
+  });
 });

@@ -14,7 +14,7 @@ describe('materialgen/maps R27 resizeToSquareBlob: the graphics-card resizer', (
     const resize = vi.fn(async () => result);
     const blob = await resizeToSquareBlob(picture(8, 6), 'normal', 4, resize);
     expect(resize).toHaveBeenCalledWith(expect.objectContaining({ width: 8, height: 6 }), 'normal', 4);
-    expect(await bytesOf(blob)).toEqual(encodePng(result));
+    expect(await bytesOf(blob)).toEqual(encodePng(result, { effort: 'fast' })); // R75
   });
 
   it('R27 a picture that is already S x S is not resampled at all', async () => {
@@ -22,7 +22,7 @@ describe('materialgen/maps R27 resizeToSquareBlob: the graphics-card resizer', (
     const image = picture(4, 4);
     const blob = await resizeToSquareBlob(image, 'albedo', 4, resize);
     expect(resize).not.toHaveBeenCalled();
-    expect(await bytesOf(blob)).toEqual(encodePng(image));
+    expect(await bytesOf(blob)).toEqual(encodePng(image, { effort: 'fast' }));
   });
 
   it('R71 the S x S pixels are offered before the file is encoded: the resizer result, or the picture itself when it already is S x S', async () => {
@@ -47,12 +47,12 @@ describe('materialgen/maps R27 resizeToSquareBlob: the graphics-card resizer', (
   it('R27 when the resizer fails the page-side rule gives the file', async () => {
     const image = picture(8, 6);
     const blob = await resizeToSquareBlob(image, 'normal', 4, async () => { throw new Error('no graphics card'); });
-    expect(await bytesOf(blob)).toEqual(encodePng(resampleToSquare(image, 4, { normal: true })));
+    expect(await bytesOf(blob)).toEqual(encodePng(resampleToSquare(image, 4, { normal: true }), { effort: 'fast' }));
   });
 
   it('R27 with no resizer the page-side rule gives the file', async () => {
     const image = picture(8, 6, 4);
     const blob = await resizeToSquareBlob(image, 'albedo', 4);
-    expect(await bytesOf(blob)).toEqual(encodePng(resampleToSquare(image, 4, { normal: false })));
+    expect(await bytesOf(blob)).toEqual(encodePng(resampleToSquare(image, 4, { normal: false }), { effort: 'fast' }));
   });
 });

@@ -17,14 +17,17 @@ export interface PngJobs {
 }
 export type PngJobKind = keyof PngJobs;
 
+/** Maps R75: the encode jobs write stored working copies, so they take the cheap effort. */
+const STORED_COPY = { effort: 'fast' } as const;
+
 /** Maps R60: runs one PNG job. The worker and the in-page path both call this, so they cannot differ. */
 export function runPngJob<K extends PngJobKind>(kind: K, input: PngJobs[K]['input']): PngJobs[K]['output'] {
   switch (kind) {
     case 'encode':
-      return encodePng((input as PngJobs['encode']['input']).image) as PngJobs[K]['output'];
+      return encodePng((input as PngJobs['encode']['input']).image, STORED_COPY) as PngJobs[K]['output'];
     case 'resizeEncode': {
       const { image, side, normal } = input as PngJobs['resizeEncode']['input'];
-      return encodePng(resampleToSquare(image, side, { normal })) as PngJobs[K]['output'];
+      return encodePng(resampleToSquare(image, side, { normal }), STORED_COPY) as PngJobs[K]['output'];
     }
     case 'decode': {
       const { bytes, maxSide } = input as PngJobs['decode']['input'];

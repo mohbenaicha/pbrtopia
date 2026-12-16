@@ -60,6 +60,10 @@ export function imageFromRgba(bytes: Uint8Array, width: number, height: number, 
   if (channels === 4) return { width, height, channels, data: Uint8Array.from(bytes) };
   const count = width * height;
   const out = new Uint8Array(count * 3);
-  for (let index = 0; index < count; index += 1) out.set(bytes.subarray(index * 4, index * 4 + 3), index * 3);
+  for (let from = 0, to = 0; to < count * 3; from += 4, to += 3) { // R78: no view per pixel
+    out[to] = bytes[from]!;
+    out[to + 1] = bytes[from + 1]!;
+    out[to + 2] = bytes[from + 2]!;
+  }
   return { width, height, channels, data: out };
 }

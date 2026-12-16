@@ -1,6 +1,8 @@
-import { zlibSync } from 'fflate';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { unzipSync, unzlibSync, zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { PNG_SIGNATURE, writeChunk } from '../../../../src/materialgen/maps/png/pngChunks';
+import { PNG_SIGNATURE, readChunks, writeChunk } from '../../../../src/materialgen/maps/png/pngChunks';
 import { decodePng, encodePng, expandIndexed, isIndexedImage, PngError, type PixelImage } from '../../../../src/materialgen/maps/png/pngCodec';
 
 function filled(width: number, height: number, channels: 1 | 3 | 4, valueAt: (index: number) => number): PixelImage {
@@ -115,5 +117,73 @@ describe('materialgen/maps R61 PNG decode failures', () => {
 
   it('R61 pixel data that is too short for the header is refused', () => {
     expect(() => decodePng(rawPng(4, 4, 8, 2, [[0, 0, 0]]))).toThrow(PngError);
+  });
+});
+
+/** The filter type byte that starts each row of the stored scanlines. */
+function filterTypesOf(png: Uint8Array, rowBytes: number, height: number): number[] {
+  const idat = readChunks(png).filter((chunk) => chunk.type === 'IDAT').map((chunk) => chunk.data);
+  const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of idat) { joined.set(part, offset); offset += part.length; }
+  const scanlines = unzlibSync(joined);
+  return Array.from({ length: height }, (_, y) => scanlines[y * (rowBytes + 1)]!);
+}
+
+/** Smooth ramps, noise and a hard edge: the three kinds of picture R76 names. */
+const SIDE = 64;
+const smooth = filled(SIDE, SIDE, 3, (index) => (Math.floor(index / 3 / SIDE) * 2 + ((index / 3) % SIDE) + (index % 3) * 20) & 255);
+const noisy = filled(SIDE, SIDE, 3, (index) => ((index * 2654435761) >>> 24) & 255);
+const edged = filled(SIDE, SIDE, 4, (index) => ((Math.floor(index / 4) % SIDE) < SIDE / 2 ? 30 : 220) + (index % 4));
+const greyRamp = filled(SIDE, SIDE, 1, (index) => (index % SIDE) * 3);
+
+describe('materialgen/maps R75 R76 encode efforts', () => {
+  it('R75 the default and "best" are the same bytes, and pick a filter per row', () => {
+    expect(encodePng(smooth)).toEqual(encodePng(smooth, { effort: 'best' }));
+    const types = filterTypesOf(encodePng(greyRamp), SIDE, SIDE);
+    expect(new Set(types).size).toBeGreaterThan(1); // the left-to-right ramp wants Sub on its rows, the first row cannot want Up
+  });
+
+  it('R75 "fast" writes the Up filter on every row of every colour type', () => {
+    for (const image of [smooth, noisy, edged, greyRamp]) {
+      const png = encodePng(image, { effort: 'fast' });
+      expect(filterTypesOf(png, SIDE * image.channels, SIDE).every((type) => type === 2)).toBe(true);
+    }
+  });
+
+  it('R75 R59 "fast" decodes to the same pixels as "best" for grey, RGB and RGBA', () => {
+    for (const image of [smooth, noisy, edged, greyRamp]) {
+      expect(decodePng(encodePng(image, { effort: 'fast' }))).toEqual(image);
+      expect(decodePng(encodePng(image, { effort: 'fast' }))).toEqual(decodePng(encodePng(image, { effort: 'best' })));
+    }
+  });
+
+  it('R75 "fast" keeps the indices and the palette of an indexed picture, with the Up filter on its rows', () => {
+    const indexed = { width: 3, height: 3, palette: Uint8Array.from([0, 0, 0, 255, 0, 0, 0, 255, 0]), indices: Uint8Array.from([0, 1, 2, 2, 1, 0, 1, 1, 1]) };
+    const png = encodePng(indexed, { effort: 'fast' });
+    expect(decodePng(png)).toEqual(indexed);
+    expect(filterTypesOf(png, 3, 3)).toEqual([2, 2, 2]);
+  });
+
+  it('R75 a one pixel picture and a one pixel wide picture round trip with "fast"', () => {
+    const one = filled(1, 1, 4, () => 77);
+    const tall = filled(1, 5, 3, (index) => index * 9);
+    expect(decodePng(encodePng(one, { effort: 'fast' }))).toEqual(one);
+    expect(decodePng(encodePng(tall, { effort: 'fast' }))).toEqual(tall);
+  });
+
+  it('R76 on the real Rotting-Wood maps the "fast" file is at most 8% larger than the "best" file (a file under 10 KB at most 8 KB)', () => {
+    const files = unzipSync(new Uint8Array(readFileSync(fileURLToPath(new URL('../../../../src/materialgen/data/default-projects/Rotting-Wood.zip', import.meta.url)))));
+    for (const name of ['albedo', 'normal', 'height', 'rough', 'metal']) {
+      const image = decodePng(files[`blobs/maps/${name}.png`]!);
+      if (isIndexedImage(image)) throw new Error(`${name} is stored indexed`);
+      const best = encodePng(image, { effort: 'best' }).length;
+      const fastPng = encodePng(image, { effort: 'fast' });
+      const fast = fastPng.length;
+      const back = decodePng(fastPng) as PixelImage; // R75 R59 on real pixels too (a byte compare: a deep equal of a million values takes seconds)
+      expect([back.width, back.height, back.channels, Buffer.from(back.data).equals(Buffer.from(image.data))]).toEqual([image.width, image.height, image.channels, true]);
+      if (best >= 10 * 1024) expect(fast).toBeLessThanOrEqual(best * 1.08);
+      else expect(fast).toBeLessThanOrEqual(8 * 1024);
+    }
   });
 });
