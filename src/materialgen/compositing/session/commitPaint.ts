@@ -5,6 +5,7 @@ import type { MapsState } from '@mat/maps/mapRecord';
 import type { PixelImage } from '@mat/maps/png/pngCodec';
 import type { PaintedBytes } from './createPaintSession';
 import { greyFromImage, imageFromGrey, imageFromRgba, ormFromMaps, rgbaFromImage, splitOrm } from './pictureBytes';
+import type { RegeneratedOcclusion } from './regenerateOcclusion';
 
 /** The label of the undo entry each painted map gets (maps R16). */
 export const PAINT_LABEL = 'Paint';
@@ -32,6 +33,7 @@ export async function loadPaintMaps(state: MapsState, readPixels: (key: string) 
   if (colour !== undefined) maps.albedo = rgbaFromImage(colour);
   if (normal !== undefined) maps.normal = rgbaFromImage(normal);
   if (height !== undefined) maps.height = greyFromImage(height);
+  maps.hasAo = ao !== undefined; // clone R30
   const packed = { ...(ao ? { ao } : {}), ...(rough ? { rough } : {}), ...(metal ? { metal } : {}) };
   const size = rough ?? metal ?? ao;
   if (size !== undefined) maps.orm = ormFromMaps(packed, size.width, size.height);
@@ -42,6 +44,7 @@ export interface PaintedPictures {
   colour?: PixelImage;
   rough?: PixelImage;
   metal?: PixelImage;
+  ao?: PixelImage; // clone R30: a copied occlusion
   height?: PixelImage;
   normal?: PixelImage;
 }
@@ -51,9 +54,10 @@ export function paintedPicturesOf(painted: Pick<PaintedBytes, 'albedo' | 'orm' |
   const out: PaintedPictures = {};
   if (painted.applied.includes('albedo') && painted.albedo) out.colour = imageFromRgba(painted.albedo, side, side, channels.albedo);
   if (painted.orm) {
-    const { rough, metal } = splitOrm(painted.orm, side, side);
+    const { ao, rough, metal } = splitOrm(painted.orm, side, side);
     if (painted.applied.includes('rough')) out.rough = rough;
     if (painted.applied.includes('metal')) out.metal = metal;
+    if (painted.applied.includes('ao')) out.ao = ao;
   }
   if (painted.applied.includes('height') && painted.height) out.height = imageFromGrey(painted.height, side, side);
   if (painted.applied.includes('normal') && painted.normal) out.normal = imageFromRgba(painted.normal, side, side, channels.normal);
@@ -62,15 +66,19 @@ export function paintedPicturesOf(painted: Pick<PaintedBytes, 'albedo' | 'orm' |
 
 /**
  * Compositing R22, R20: one commit. Each painted map becomes a new working file with its own undo entry (an existing map), all tied in one group, or a computed original (a map the
- * project lacked). Height painted leaves AO stale through its derivation record (maps R32). Nothing painted: the same state and no files.
+ * project lacked). A copied occlusion (clone R30) is one more edit of the existing map and keeps its derivation record; `regenerated` (R79) is the occlusion rendered from the
+ * painted height or normal, written last with a derivation record that names that map's new key (maps R77), so it is not stale, and it replaces a copied one.
+ * Otherwise height painted leaves AO stale through its derivation record (maps R32). Nothing painted: the same state and no files.
  */
-export async function planCommitPaint(state: MapsState, pictures: PaintedPictures, colourKind: ColourKind, io: Pick<PlanIo, 'newKey'>): Promise<MapPlan> {
+export async function planCommitPaint(state: MapsState, pictures: PaintedPictures, colourKind: ColourKind, io: Pick<PlanIo, 'newKey'>, regenerated?: RegeneratedOcclusion): Promise<MapPlan> {
   const edits: ImageEdit[] = [];
   if (pictures.colour) edits.push({ kind: colourKind, image: pictures.colour });
   if (pictures.rough) edits.push({ kind: 'rough', image: pictures.rough });
   if (pictures.metal) edits.push({ kind: 'metal', image: pictures.metal });
   if (pictures.height) edits.push({ kind: 'height', image: pictures.height });
   if (pictures.normal) edits.push({ kind: 'normal', image: pictures.normal });
+  if (regenerated) edits.push({ kind: 'ao', image: regenerated.image, derivedFromEdit: regenerated.source });
+  else if (pictures.ao) edits.push({ kind: 'ao', image: pictures.ao });
   const result = await planApplyEdits(state, edits, PAINT_LABEL, true, io); // one group: a single Undo takes back the whole session on every map (R22)
   if (!result.ok) throw new Error(result.message);
   return result.plan;

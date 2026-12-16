@@ -46,13 +46,14 @@ export function imageFromGrey(bytes: Uint8Array, width: number, height: number):
   return { width, height, channels: 1, data: Uint8Array.from(bytes) };
 }
 
-/** The two stored maps a packed texture holds: roughness from G, metal from B (A9 step 2). */
-export function splitOrm(orm: Uint8Array, width: number, height: number): { rough: PixelImage; metal: PixelImage } {
+/** The three stored maps a packed texture holds: occlusion from R (clone R30), roughness from G, metal from B (A9 step 2). */
+export function splitOrm(orm: Uint8Array, width: number, height: number): { ao: PixelImage; rough: PixelImage; metal: PixelImage } {
   const count = width * height;
+  const ao = new Uint8Array(count);
   const rough = new Uint8Array(count);
   const metal = new Uint8Array(count);
-  for (let index = 0; index < count; index += 1) { rough[index] = orm[index * 4 + 1]!; metal[index] = orm[index * 4 + 2]!; }
-  return { rough: { width, height, channels: 1, data: rough }, metal: { width, height, channels: 1, data: metal } };
+  for (let index = 0; index < count; index += 1) { ao[index] = orm[index * 4]!; rough[index] = orm[index * 4 + 1]!; metal[index] = orm[index * 4 + 2]!; }
+  return { ao: { width, height, channels: 1, data: ao }, rough: { width, height, channels: 1, data: rough }, metal: { width, height, channels: 1, data: metal } };
 }
 
 /** RGBA bytes as a stored picture of 3 or 4 channels. */

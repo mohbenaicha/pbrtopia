@@ -1,9 +1,10 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog, DISCLOSURE_ICON_PIXELS, Icon, IconButton } from '@shared/ui-kit';
 import {
-  CLONE_SHORTCUTS, DEFAULT_BRUSH, EMPTY_PALETTE, PAINT_SHORTCUTS, createPaintController, loadBrushAtlas, loadPaintMaps, MaterialPicker, paintEntryReason, paintedPicturesOf, paintMaterialOf, PaintToolPanel,
+  CLONE_SHORTCUTS, DEFAULT_BRUSH, EMPTY_PALETTE, PAINT_SHORTCUTS, createPaintController, loadBrushAtlas, loadPaintMaps, MaterialPicker, occlusionNoteFor, paintEntryReason, paintedPicturesOf, paintMaterialOf, PaintToolPanel,
+  renderRegeneratedOcclusion,
   planCommitPaint, removeMaterial, removeShape, setMaterial, setShape, ShapePicker, shapeSlotsOf, toggleActive, toggleInvert,
-  type BrushAtlas, type BrushParams, type CloneView, type LoadedPaintMaps, type PaintController, type PaintState, type PaintTool, type Palette, type ShapeSlotNumber,
+  type BrushAtlas, type BrushParams, type CloneView, type LoadedPaintMaps, type PaintController, type PaintState, type PaintTool, type Palette, type RenderOcclusion, type ShapeSlotNumber,
 } from '@mat/compositing';
 import { readMapPixels, type MapKind, type MapsController, type MapsState } from '@mat/maps';
 import { usePaintBridgeState } from '@mat/preview';
@@ -20,6 +21,8 @@ interface PaintToolInput {
   busy: boolean; // maps are being changed
   controller: MapsController;
   readBlob(key: string): Promise<Blob | null>;
+  /** Compositing R79: renders the occlusion of a source map from a painted picture, with the project's remembered occlusion settings; may throw. */
+  renderOcclusion: RenderOcclusion;
   /** Tells the host the painter opened or closed, so the other op buttons step aside and the Maps list folds (compositing R2). */
   onToolOpenChange(open: boolean): void;
 }
@@ -38,13 +41,14 @@ type PickerTarget = { kind: 'shape'; slot: ShapeSlotNumber } | { kind: 'material
 const IDLE_STATE: PaintState = { canUndo: false, canRedo: false, hasStrokes: false, notice: null };
 const IDLE_CLONE: CloneView = { phase: 'highlight', canClone: false, canConfirm: false, cloneBlocked: 'empty', confirmBlocked: null, scalePercent: null, settings: { shape: 'round', hardness: 0.7, strength: 1 } };
 const SAVE_FAILED = 'Could not save the painting. Nothing changed.'; // R23
+const OCCLUSION_FAILED = 'Occlusion could not be regenerated (graphics error); it is marked stale.'; // R79
 const PLANE_SWITCH_ERROR = 'The preview could not switch to the Plane.'; // R55
 
 class PlaneSwitchError extends Error {}
 
-const kindsOf = (pictures: ReturnType<typeof paintedPicturesOf>, colourKind: 'albedo' | 'diffuse'): MapKind[] => [
+const kindsOf = (pictures: ReturnType<typeof paintedPicturesOf>, colourKind: 'albedo' | 'diffuse', occlusionRegenerated: boolean): MapKind[] => [
   ...(pictures.colour ? [colourKind] : []), ...(pictures.rough ? ['rough' as const] : []), ...(pictures.metal ? ['metal' as const] : []),
-  ...(pictures.height ? ['height' as const] : []), ...(pictures.normal ? ['normal' as const] : []),
+  ...(pictures.height ? ['height' as const] : []), ...(pictures.normal ? ['normal' as const] : []), ...(pictures.ao || occlusionRegenerated ? ['ao' as const] : []),
 ];
 
 /**
@@ -189,10 +193,14 @@ export function usePaintTool(input: PaintToolInput): { button: ReactNode; panel:
     try {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())); // the busy state is drawn before the work (R31)
       const pictures = paintedPicturesOf(open.controller.readPainted(), open.side, { albedo: open.loaded.albedoChannels, normal: open.loaded.normalChannels });
-      const targets = kindsOf(pictures, open.loaded.colourKind);
+      const { regenerated, failed } = await renderRegeneratedOcclusion(state, pictures, input.renderOcclusion); // R79: before the commit, so the maps and the occlusion land together
+      const targets = kindsOf(pictures, open.loaded.colourKind, regenerated !== null);
       if (targets.length === 0) return closeSession(); // nothing painted: nothing written (R22)
-      const stored = await maps.commitPlanned(targets, (current, io) => planCommitPaint(current, pictures, open.loaded.colourKind, io));
-      if (stored) closeSession();
+      const stored = await maps.commitPlanned(targets, (current, io) => planCommitPaint(current, pictures, open.loaded.colourKind, io, regenerated ?? undefined));
+      if (stored) {
+        closeSession();
+        if (failed) maps.refuse(OCCLUSION_FAILED);
+      }
       else {
         setPhase('open');
         setError(SAVE_FAILED);
@@ -250,6 +258,7 @@ export function usePaintTool(input: PaintToolInput): { button: ReactNode; panel:
           busy={busy}
           onDone={() => void done()}
           onCancel={() => void cancel()}
+          occlusionNote={occlusionNoteFor(state, tool)}
           footer={masksNoteFor(state)}
         />
       ) : null,

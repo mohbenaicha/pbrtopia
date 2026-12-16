@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 const steel = { name: 'Steel', roughness: 0.4, metal: 1, rgb: [200, 100, 50] as const };
 
-function renderPanel(brush: BrushParams = DEFAULT_BRUSH, palette = EMPTY_PALETTE) {
+function renderPanel(brush: BrushParams = DEFAULT_BRUSH, palette = EMPTY_PALETTE, occlusionNote: string | null = null) {
   const onBrushChange = vi.fn();
   const onPickShape = vi.fn();
   const onRemoveShape = vi.fn();
@@ -38,6 +38,7 @@ function renderPanel(brush: BrushParams = DEFAULT_BRUSH, palette = EMPTY_PALETTE
       notice={null}
       error={null}
       busy={false}
+      occlusionNote={occlusionNote}
       onDone={vi.fn()}
       onCancel={vi.fn()}
     />,
@@ -47,10 +48,17 @@ function renderPanel(brush: BrushParams = DEFAULT_BRUSH, palette = EMPTY_PALETTE
 
 const before = (first: Element, second: Element): boolean => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-describe('clone R28: the occlusion warning', () => {
-  it('TestCloneR28_the_panel_warns_that_painting_does_not_reach_the_occlusion_map', () => {
+describe('clone R28: the occlusion note', () => {
+  it('TestCloneR28_the_panel_shows_the_note_it_is_given_above_the_buttons', () => {
+    renderPanel(DEFAULT_BRUSH, EMPTY_PALETTE, 'Occlusion is regenerated from height when you press Done, if it was painted.');
+    const note = screen.getByTestId('paint-occlusion-warning');
+    expect(note.textContent).toBe('Occlusion is regenerated from height when you press Done, if it was painted.');
+    expect(before(note, screen.getByRole('button', { name: 'Done' }))).toBe(true);
+  });
+
+  it('TestCloneR28_the_panel_shows_no_line_when_there_is_no_note', () => {
     renderPanel();
-    expect(screen.getByTestId('paint-occlusion-warning').textContent).toBe('Does not apply to the occlusion map (regenerate it from height).');
+    expect(screen.queryByTestId('paint-occlusion-warning')).toBeNull();
   });
 });
 
@@ -100,7 +108,7 @@ describe('materialgen/compositing paint panel, phase A (R42-R46)', () => {
     expect(screen.queryByRole('switch', { name: 'Additive' })).toBeNull();
     const on = { ...DEFAULT_BRUSH, height: { on: true, level: -0.4, additive: true } };
     rerender(
-      <PaintToolPanel palette={EMPTY_PALETTE} brush={on} onBrushChange={onBrushChange} onPickShape={vi.fn()} onToggleShapeActive={vi.fn()} onRemoveShape={vi.fn()} onToggleInvert={vi.fn()} onPickMaterial={vi.fn()} onRemoveMaterial={vi.fn()} canUndo={false} canRedo={false} onUndo={vi.fn()} onRedo={vi.fn()} notice={null} error={null} busy={false} onDone={vi.fn()} onCancel={vi.fn()} />,
+      <PaintToolPanel palette={EMPTY_PALETTE} brush={on} occlusionNote={null} onBrushChange={onBrushChange} onPickShape={vi.fn()} onToggleShapeActive={vi.fn()} onRemoveShape={vi.fn()} onToggleInvert={vi.fn()} onPickMaterial={vi.fn()} onRemoveMaterial={vi.fn()} canUndo={false} canRedo={false} onUndo={vi.fn()} onRedo={vi.fn()} notice={null} error={null} busy={false} onDone={vi.fn()} onCancel={vi.fn()} />,
     );
     expect((screen.getByRole('slider', { name: 'Height level' }) as HTMLInputElement).value).toBe('-0.4');
     expect((screen.getByRole('switch', { name: 'Additive' }) as HTMLInputElement).checked).toBe(true);

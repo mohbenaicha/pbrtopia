@@ -10,6 +10,7 @@ afterEach(cleanup);
 const panel = (footer?: React.ReactNode) => (
   <PaintToolPanel
     palette={EMPTY_PALETTE}
+    occlusionNote={null}
     brush={DEFAULT_BRUSH}
     onBrushChange={vi.fn()}
     onPickShape={vi.fn()}

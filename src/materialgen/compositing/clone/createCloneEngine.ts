@@ -1,8 +1,6 @@
 import type { WebGLRenderer, Texture } from 'three';
-import type { JournalKind } from '../gpu/createStampPainter';
 import { unionRect, type TexelRect } from '../gpu/stampGeometry';
 import type { PaintSession } from '../session/createPaintSession';
-import type { PaintedMap } from '../session/strokeLog';
 import { createCloneLayer, type CloneLayer } from './gpu/createCloneLayer';
 import { createEdgeFade, type EdgeFade } from './gpu/createEdgeFade';
 import { createHighlightMask, type HighlightMask } from './gpu/createHighlightMask';
@@ -12,7 +10,7 @@ import { reduceClone, flagsOf, INITIAL_CLONE_STATE, type CloneCommand, type Clon
 import { createHighlightBounds, liftRect, type HighlightStamp } from './plan/highlightBounds';
 import { fadeRadiusTexels, liftability } from './plan/liftLimits';
 import { clampScale, copyRects, frameOf, isMoved, startPlacement, type CopyFrame, type Placement } from './plan/placement';
-import { placementKinds } from './plan/placementKinds';
+import { placementKinds, placementMaps } from './plan/placementKinds';
 
 /** What the panel sets and the copy takes at placement (clone R3, R7, R22). */
 export interface CloneSettings {
@@ -63,16 +61,6 @@ export interface CloneEngineOptions {
   size(): number;
 }
 
-const mapsOf = (kinds: readonly JournalKind[]): PaintedMap[] => {
-  const maps: PaintedMap[] = [];
-  for (const kind of kinds) {
-    if (kind === 'albedo') maps.push('albedo');
-    else if (kind === 'orm') maps.push('rough', 'metal');
-    else if (kind === 'height') maps.push('height');
-    else if (!maps.includes('normal')) maps.push('normal');
-  }
-  return maps;
-};
 
 /**
  * Clone architecture C4, C5: everything about Clone that is not the pointer, the keys or the drawing of overlays. It owns the highlight (mask and box), the lifted
@@ -130,7 +118,7 @@ export function createCloneEngine(options: CloneEngineOptions): CloneEngine {
     const kinds = placementKinds({ height: painter.hasMap('height'), normal: painter.hasMap('normal') });
     const rects = copyRects(frameOf(lifted.rect, side), placed, side);
     const done = session.applyPlacement({
-      maps: mapsOf(kinds),
+      maps: placementMaps(kinds, { ao: painter.hasMap('ao') }), // clone R30
       rects,
       kinds,
       draw: () => {

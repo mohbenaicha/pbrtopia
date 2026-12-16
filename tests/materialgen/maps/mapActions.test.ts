@@ -126,6 +126,41 @@ describe('materialgen/maps R16 planApplyEdits', () => {
     expect(outcome.plan.next.maps.ao).toMatchObject({ originalKey: 'oo', workingKey: 'n1', undoKey: 'oo', derivedFrom: { kind: 'height', key: 'h2' } });
   });
 
+  it('R77 a computed map made from a map of the same edit records the new key that map gets, so it is not stale', async () => {
+    let state = placeMap(base(), 'height', { originalKey: 'oh', workingKey: 'oh', width: 256, height: 256 });
+    state = placeMap(state, 'ao', { originalKey: 'oo', workingKey: 'oo', width: 256, height: 256, derivedFrom: { kind: 'height', key: 'oh' } });
+    const outcome = await planApplyEdits(state, [
+      { kind: 'height', image: solid(256, 256, 1, 9) },
+      { kind: 'ao', image: solid(256, 256, 1, 200), derivedFromEdit: 'height' },
+    ], 'Paint', true, io({}));
+    if (!outcome.ok) throw new Error(outcome.message);
+    const { height, ao } = outcome.plan.next.maps;
+    expect(height?.workingKey).toBe('n1');
+    expect(ao).toMatchObject({ workingKey: 'n2', undoKey: 'oo', derivedFrom: { kind: 'height', key: 'n1' } });
+    expect(ao?.undo?.groupId).toBe(height?.undo?.groupId);
+    expect(ao?.undo?.groupId).toBeDefined();
+  });
+
+  it('R77 a computed map for an empty slot made from a map of the same edit is placed with that map\'s new key', async () => {
+    const state = placeMap(base(), 'height', { originalKey: 'oh', workingKey: 'oh', width: 256, height: 256 });
+    const outcome = await planApplyEdits(state, [
+      { kind: 'height', image: solid(256, 256, 1, 9) },
+      { kind: 'ao', image: solid(256, 256, 1, 200), derivedFromEdit: 'height' },
+    ], 'Paint', true, io({}));
+    if (!outcome.ok) throw new Error(outcome.message);
+    expect(outcome.plan.next.maps.ao).toMatchObject({ derivedFrom: { kind: 'height', key: 'n1' }, source: { kind: 'computed' } });
+  });
+
+  it('R77 naming a kind the edit list has not edited earlier, or giving both ways, plans nothing', async () => {
+    const state = placeMap(base(), 'ao', { originalKey: 'oo', workingKey: 'oo', width: 256, height: 256 });
+    const late = await planApplyEdits(state, [{ kind: 'ao', image: solid(256, 256, 1, 1), derivedFromEdit: 'height' }, { kind: 'height', image: solid(256, 256, 1, 9) }], 'Paint', true, io({}));
+    expect(late.ok).toBe(false);
+    const missing = await planApplyEdits(state, [{ kind: 'ao', image: solid(256, 256, 1, 1), derivedFromEdit: 'normal' }], 'Paint', true, io({}));
+    expect(missing.ok).toBe(false);
+    const both = await planApplyEdits(state, [{ kind: 'height', image: solid(256, 256, 1, 9) }, { kind: 'ao', image: solid(256, 256, 1, 1), derivedFromEdit: 'height', derivedFrom: { kind: 'height', key: 'x' } }], 'Paint', true, io({}));
+    expect(both.ok).toBe(false);
+  });
+
   it('normal-from-height R7 a normal map for an empty slot is placed as a computed original made from the height', async () => {
     const outcome = await planApplyEdits(base(), [{ kind: 'normal', image: solid(256, 256, 3, 128), derivedFrom: { kind: 'height', key: 'h1' } }], 'Generate normal map', false, io({}));
     if (!outcome.ok) throw new Error(outcome.message);

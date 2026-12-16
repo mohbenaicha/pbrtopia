@@ -14,7 +14,7 @@ export interface LayerBaker {
   dispose(): void;
 }
 
-/** One draw per kind and copy into the painter's live targets; the compositing R17 colour mask keeps AO out of the packed texture. */
+/** One draw per kind and copy into the painter's live targets; the packed texture's red channel (occlusion) is written only when the material has that map (clone R30). */
 export function createLayerBaker(renderer: WebGLRenderer): LayerBaker {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const scene = new Scene();
@@ -45,7 +45,7 @@ export function createLayerBaker(renderer: WebGLRenderer): LayerBaker {
           material.uniforms['uStrength']!.value = strength;
           material.uniforms['uYSign']!.value = painter.normalYSign;
           quad.material = material;
-          if (kind === 'orm') gl.colorMask(false, true, true, false); // roughness and metal only
+          if (kind === 'orm') gl.colorMask(painter.hasMap('ao'), true, true, false); // roughness and metal, and the occlusion when the material has it (clone R30)
           for (const copy of copies) {
             material.uniforms['uCentre']!.value = [copy.cx, copy.cy];
             renderer.setRenderTarget(target);

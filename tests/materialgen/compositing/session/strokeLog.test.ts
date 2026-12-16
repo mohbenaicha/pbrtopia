@@ -28,6 +28,14 @@ describe('materialgen/compositing stroke log (R22 R71)', () => {
     expect(log.appliedMaps()).toEqual(['albedo', 'rough', 'metal', 'height', 'normal']);
   });
 
+  it('clone R30 a placement may list the occlusion among its maps and Done then writes it, in the order albedo, roughness, metal, occlusion, height, normal', () => {
+    const log = createStrokeLog();
+    log.placement(['albedo', 'height', 'ao', 'rough', 'metal'], true);
+    expect(log.appliedMaps()).toEqual(['albedo', 'rough', 'metal', 'ao', 'height']);
+    log.undo();
+    expect(log.appliedMaps()).toEqual([]);
+  });
+
   it('R22 strokes undone away do not count, and redo counts them again', () => {
     const log = createStrokeLog();
     log.begin(header(1, { height: { mode: 'add', value: 0.1 } })); log.end(true);

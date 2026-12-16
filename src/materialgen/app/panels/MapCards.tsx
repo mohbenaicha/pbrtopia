@@ -132,6 +132,14 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
   });
   const paintTool = usePaintTool({
     state, canWrite, readOnlyReason: READ_ONLY_REASON, opOpen: dialogOpen || working || geometryToolOpen, busy: busy.size > 0, controller, readBlob,
+    renderOcclusion: async (source, image) => { // compositing R79: the Regenerate button's settings, applied to the painted picture
+      const session = await sessions.openAo(image, source);
+      try {
+        return await session.renderFinal(aoValuesFor(aoSettings, source));
+      } finally {
+        session.close();
+      }
+    },
     onToolOpenChange: (open) => {
       setPaintOpen(open);
       if (open) setMapsOpen(true); // the panel is in the Maps section, so it must be in view

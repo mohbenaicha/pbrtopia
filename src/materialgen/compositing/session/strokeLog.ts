@@ -2,9 +2,9 @@ import type { PaintSettings } from '../gpu/createStampPainter';
 import type { BrushParams } from '../plan/brushParams';
 import type { Point, ShapeSlot } from '../plan/planStamps';
 
-/** The maps Done may write (R22); roughness and metal share the packed texture but are two stored maps. */
-export type PaintedMap = 'albedo' | 'rough' | 'metal' | 'height' | 'normal';
-const ORDER: readonly PaintedMap[] = ['albedo', 'rough', 'metal', 'height', 'normal'];
+/** The maps Done may write (R22); roughness, metal and occlusion share the packed texture but are three stored maps (the occlusion only through a Clone placement, clone R30). */
+export type PaintedMap = 'albedo' | 'rough' | 'metal' | 'ao' | 'height' | 'normal';
+const ORDER: readonly PaintedMap[] = ['albedo', 'rough', 'metal', 'ao', 'height', 'normal'];
 
 /** What a stroke needs to be replayed (R71): the seed, the brush and shapes it was drawn with, the settings, and then its path. */
 export interface StrokeHeader {

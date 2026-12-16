@@ -39,6 +39,8 @@ export interface PainterMaps {
   orm?: Bytes;
   height?: Bytes;
   normal?: Bytes;
+  /** Clone R30: the material has an occlusion map, so the red channel of `orm` holds its values; otherwise that channel is a constant nobody reads. */
+  hasAo?: boolean;
 }
 
 export interface StampPainterOptions {
@@ -67,7 +69,7 @@ export interface StampPainter {
   /** The live target of a journaled map, or null while it does not exist yet (height, slope and override are made on first use). */
   journalTarget(kind: JournalKind): WebGLRenderTarget | null;
   /** Clone R14: whether the map exists, given by the project or made by a stamp or a placement; a map that does not exist is never created by merely looking. */
-  hasMap(kind: MapKind): boolean;
+  hasMap(kind: MapKind | 'ao'): boolean;
   /** Makes the journaled targets exist (before the journal records them, so Undo can restore them). `override` needs the composed normal, so it makes `slope` too. */
   ensureTargets(kinds: readonly JournalKind[]): void;
   /** The stored normal map, as the compose pass reads it; null until the composed normal exists. */
@@ -328,7 +330,7 @@ export function createStampPainter(renderer: WebGLRenderer, options: StampPainte
     side,
     atlas,
     journalTarget: (kind) => (kind === 'albedo' ? albedoTarget : kind === 'orm' ? ormTarget : kind === 'height' ? heightTarget : kind === 'slope' ? slopeTarget : overrideTarget),
-    hasMap: (kind) => (kind === 'albedo' || kind === 'orm' ? true : kind === 'height' ? options.maps.height !== undefined || heightTarget !== null : options.maps.normal !== undefined || slopeTarget !== null),
+    hasMap: (kind) => (kind === 'ao' ? options.maps.hasAo === true : kind === 'albedo' || kind === 'orm' ? true : kind === 'height' ? options.maps.height !== undefined || heightTarget !== null : options.maps.normal !== undefined || slopeTarget !== null),
     ensureTargets,
     baseNormalTexture: () => baseNormal,
     normalYSign,

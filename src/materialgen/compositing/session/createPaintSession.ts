@@ -260,7 +260,7 @@ export function createPaintSession(renderer: WebGLRenderer, options: PaintSessio
       const applied = log.appliedMaps();
       const out: PaintedBytes = { applied };
       if (applied.includes('albedo')) out.albedo = painter.readBytes('albedo');
-      if (applied.includes('rough') || applied.includes('metal')) out.orm = painter.readBytes('orm');
+      if (applied.includes('rough') || applied.includes('metal') || applied.includes('ao')) out.orm = painter.readBytes('orm');
       if (applied.includes('height')) out.height = painter.readBytes('height');
       if (applied.includes('normal')) out.normal = painter.readBytes('normal');
       return out;

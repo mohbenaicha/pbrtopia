@@ -5,6 +5,8 @@ export { DEFAULT_BRUSH, type BrushParams } from './plan/brushParams';
 export { EMPTY_PALETTE, paintMaterialOf, removeMaterial, removeShape, setMaterial, setShape, shapeSlotsOf, toggleActive, toggleInvert, type Palette, type ShapeSlotNumber } from './session/palette';
 export { paintEntryReason } from './session/paintEntryReason';
 export { loadPaintMaps, paintedPicturesOf, planCommitPaint, type LoadedPaintMaps } from './session/commitPaint';
+export { aoRegenerationSource, renderRegeneratedOcclusion, type OcclusionSource, type RegeneratedOcclusion, type RenderOcclusion } from './session/regenerateOcclusion';
+export { occlusionNoteFor } from './ui/occlusionNote';
 export { createPaintController, type CloneView, type PaintController, type PaintState, type PaintTool } from './ui/createPaintController';
 export { PaintToolPanel } from './ui/PaintToolPanel';
 export { CLONE_SHORTCUTS, PAINT_SHORTCUTS } from './ui/paintShortcuts';
