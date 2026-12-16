@@ -50,6 +50,7 @@ interface PaintToolPanelProps {
   onDone: () => void;
   onCancel: () => void;
   clone?: CloneSection;
+  footer?: React.ReactNode; // under Cancel and Done: a notice the app has for this panel (mask-notices R5)
 }
 
 /**
@@ -89,6 +90,7 @@ export function PaintToolPanel(props: PaintToolPanelProps): React.JSX.Element {
         <PaintTip tip="cancel" layout="inline"><Button variant="ghost" disabled={busy} onClick={props.onCancel}>Cancel</Button></PaintTip>
         <PaintTip tip="done" layout="inline"><Button variant="primary" loading={busy} disabled={busy || floating} {...(floating ? { title: CLONE_REASONS.floating } : {})} onClick={props.onDone}>Done</Button></PaintTip>
       </div>
+      {props.footer}
     </div>
   );
 }

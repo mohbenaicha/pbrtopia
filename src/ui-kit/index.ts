@@ -7,6 +7,7 @@ export { Checkbox } from './Checkbox';
 export { ConfirmDialog } from './ConfirmDialog';
 export { Dialog } from './Dialog';
 export { DISCLOSURE_ICON_PIXELS, Disclosure, useDisclosureOpen } from './Disclosure';
+export { HazardStrip, type HazardStripProps } from './HazardStrip';
 export { Icon, type IconName } from './Icon';
 export { IconButton } from './IconButton';
 export { ImageViewer } from './ImageViewer';

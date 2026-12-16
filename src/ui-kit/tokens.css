@@ -60,6 +60,8 @@
   --font-size-title: 22px;
   --line-height: 1.35;
 
+  --hazard-confirm-bg: #050505; /* the confirm strip: near-black with white text, unlike the orange note (mask-notices R1) */
+  --hazard-confirm-ink: #ffffff;
   --focus-ring: 2px solid var(--accent);
   --backdrop: rgba(0, 0, 0, 0.6);
   --surface-over-picture: rgba(16, 16, 18, 0.85); /* behind the buttons laid over a picture (textures R4) */

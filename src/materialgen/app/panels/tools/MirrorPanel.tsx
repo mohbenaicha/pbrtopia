@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SegmentedControl } from '@shared/ui-kit';
 import { PlanePicker } from './PlanePicker';
 import { ToolPanel, availableMirrorModes, planMirror, toggleQuadrant, type MirrorMode, type MirrorPlan, type Quadrant } from '@mat/imageops';
@@ -8,6 +8,7 @@ interface MirrorPanelProps {
   onChange(plan: MirrorPlan | null, selection: ReadonlySet<Quadrant>): void; // R56: when the panel opens and on every change
   onApply(plan: MirrorPlan): Promise<ToolOutcome>;
   onClose(): void;
+  footer?: ReactNode; // the notice under the action row (mask-notices R5)
 }
 
 const MODES: ReadonlyArray<{ value: MirrorMode; label: string; hint: string }> = [
@@ -22,7 +23,7 @@ const START: ReadonlySet<Quadrant> = new Set<Quadrant>(['TL', 'TR']);
  * Imageops R32, R56, R57, R71: which quadrants to mirror (the corner handles of the plane picker) and how (the mode switch under it). The viewport shows the result and draws a line on the outer edges of the quadrants the
  * mirror copies from. The selection is always a corner or a half (toggleQuadrant), so a mode always fits; each mode is offered only when it fits.
  */
-export function MirrorPanel({ onChange, onApply, onClose }: MirrorPanelProps): React.JSX.Element {
+export function MirrorPanel({ onChange, onApply, onClose, footer }: MirrorPanelProps): React.JSX.Element {
   const [selection, setSelection] = useState<ReadonlySet<Quadrant>>(START);
   const [chosen, setChosen] = useState<MirrorMode>('pair');
   const available = availableMirrorModes(selection);
@@ -45,6 +46,7 @@ export function MirrorPanel({ onChange, onApply, onClose }: MirrorPanelProps): R
       onReset={() => { setSelection(START); setChosen('pair'); }}
       onCancel={onClose}
       onApply={() => { if (plan !== null) void apply(plan); }}
+      footer={footer}
     >
       <PlanePicker handles="corners" selected={selection} onCorner={toggle} />
       <div className="tool-panel__center">

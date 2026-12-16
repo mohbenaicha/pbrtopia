@@ -1,0 +1,101 @@
+/* Mask-notices R1: one layout for the three tones; only the colours and the controls differ. */
+.hazard-strip {
+  display: flex;
+  flex-wrap: wrap; /* only the tip's expanded details wrap, onto their own row under the icon, message and chevron */
+  align-items: center; /* icon, message and chevron/buttons share one vertical centre */
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2);
+  box-shadow: inset 0 0 0 1px var(--accent); /* the outline; ui-kit sheets draw no border */
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* note and tip: translucent orange fill, orange outline, emphatic orange text */
+.hazard-strip[data-tone='note'],
+.hazard-strip[data-tone='tip'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* confirm: near-black with white text and outline, so it cannot be taken for a note */
+.hazard-strip[data-tone='confirm'] {
+  background: var(--hazard-confirm-bg);
+  box-shadow: inset 0 0 0 1px var(--hazard-confirm-ink);
+  color: var(--hazard-confirm-ink);
+}
+
+.hazard-strip__triangle {
+  flex: none;
+  color: var(--accent);
+  line-height: 0;
+}
+
+.hazard-strip__body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hazard-strip__message,
+.hazard-strip__details {
+  margin: 0;
+}
+
+.hazard-strip__details {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding-left: calc(22px + var(--space-2)); /* under the message, not under the icon */
+  font-weight: 400;
+}
+
+.hazard-strip__chevron {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.hazard-strip__chevron[data-open] svg {
+  transform: rotate(180deg);
+}
+
+.hazard-strip__answers {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.hazard-strip__answer {
+  min-width: 3.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--hazard-confirm-ink);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--hazard-confirm-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hazard-strip__answer--yes {
+  background: var(--hazard-confirm-ink);
+  color: var(--hazard-confirm-bg);
+}
+
+.hazard-strip__answer:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hazard-strip__answer:focus-visible,
+.hazard-strip__chevron:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

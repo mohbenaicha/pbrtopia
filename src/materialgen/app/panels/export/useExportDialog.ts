@@ -159,7 +159,7 @@ export function useExportDialog({ projectName, colorMode, state, preview, masksR
   }, [phase, plan, options, planOptions, emissivePlane, dropEmissive, state, readBlob, colorMode, projectName, preview, masks, dependencies]);
 
   return {
-    open, show, close, options, setOptions, plan, cardFiles, disabled, sizeChoices, canExport: plan.files.length > 0, tiling,
+    open, show, close, options, setOptions, plan, colorMode, cardFiles, disabled, sizeChoices, canExport: plan.files.length > 0, tiling,
     emissive: {
       plane: emissivePlane, asking: emissive.asking, ask, confirm: emissive.confirm, cancelAsk: emissive.cancelAsk, drop: dropEmissive,
       // what the emissive dialog reads: the albedo as the one picture, the labels and the masks record for the swatches, the size the plane is baked at

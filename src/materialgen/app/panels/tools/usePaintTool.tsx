@@ -9,6 +9,7 @@ import { readMapPixels, type MapKind, type MapsController, type MapsState } from
 import { usePaintBridgeState } from '@mat/preview';
 import { loadBaseMaterials } from '../masks/loadBaseMaterials';
 import { mapsSignature } from './mapsSignature';
+import { masksNoteFor } from './MasksNote';
 import { PaintBridgeContext } from './PaintBridgeContext';
 
 interface PaintToolInput {
@@ -249,6 +250,7 @@ export function usePaintTool(input: PaintToolInput): { button: ReactNode; panel:
           busy={busy}
           onDone={() => void done()}
           onCancel={() => void cancel()}
+          footer={masksNoteFor(state)}
         />
       ) : null,
     overlays: (

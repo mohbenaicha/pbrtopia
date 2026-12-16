@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Toggle } from '@shared/ui-kit';
 import { ControlRow, ToolPanel, measureEdgeDistances, seamDepthOf, shapeSeamProfile, type EdgeDistances, type EditControl, type PixelImage, type SeamParams } from '@mat/imageops';
 import { DEFAULT_PREVIEW_VALUES, type PreviewValues } from '@mat/storage';
@@ -12,6 +12,7 @@ interface SeamPanelProps {
   readEdgeSource(): Promise<PixelImage | null>; // the picture the edges are found in, read when Canny is first switched on (R66)
   onApply(params: SeamParams): Promise<ToolOutcome>;
   onClose(): void;
+  footer?: ReactNode; // the notice under the action row (mask-notices R5)
 }
 
 const FADE_START: EditControl = { id: 'seamFadeStart', label: 'Fade start', category: 'structure', kind: 'slider', min: 5, max: 95, step: 5, defaultValue: 55 };
@@ -23,7 +24,7 @@ const UNREADABLE_MESSAGE = 'The map to find edges in cannot be read.';
  * Imageops R63, R65, R66: the Blend edges settings. The slider moves a uniform of the viewport (O(1)); with Canny on, the edges are measured once, on the first switch
  * to it, and the slider only re-shapes the 2N-float profile of the viewport from the measured distances. Nothing but those distances is held.
  */
-export function SeamPanel({ tiling, onTilingChange, onChange, readEdgeSource, onApply, onClose }: SeamPanelProps): React.JSX.Element {
+export function SeamPanel({ tiling, onTilingChange, onChange, readEdgeSource, onApply, onClose, footer }: SeamPanelProps): React.JSX.Element {
   const [fade, setFade] = useState(FADE_START.defaultValue);
   const [canny, setCanny] = useState(false);
   const [distances, setDistances] = useState<EdgeDistances | null>(null);
@@ -80,6 +81,7 @@ export function SeamPanel({ tiling, onTilingChange, onChange, readEdgeSource, on
       onReset={() => { setFade(FADE_START.defaultValue); setReported(FADE_START.defaultValue); setCanny(false); setReadError(null); }}
       onCancel={onClose}
       onApply={() => void apply({ depth, profile })}
+      footer={footer}
     >
       <div onPointerDown={holdFade}>
         <ControlRow control={FADE_START} value={fade} onChange={changeFade} />
