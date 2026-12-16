@@ -4,9 +4,34 @@ import { isResizeGesture } from '../plan/resizeByPointer';
 export const WHEEL_NOTCH = 100;
 const LINE_UNITS = 33; // a wheel that reports lines counts 33 pixel units per line
 
-/** True for an element the user types into: the tools' keys never act while one has the focus (compositing R19). */
+const NOT_TYPED_INTO = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'image', 'file', 'color']); // inputs with no text to type
+const ENTER_DOES_NOTHING = new Set(['checkbox', 'radio', 'range']); // Enter on these does not activate them
+
+/** True for an element the user types into: the tools' keys never act while one has the focus (compositing R19, clone R29). */
 export function isEditableTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLInputElement) return !NOT_TYPED_INTO.has(target.type);
+  return target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+const isKeyboardFocused = (element: HTMLElement): boolean => {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return false; // an engine that does not know the selector: the control is taken as mouse-focused
+  }
+};
+
+/**
+ * Clone R29: whether Enter belongs to the focused element rather than to the tool. It does for text entry, and for a control the user reached by
+ * keyboard (it matches `:focus-visible`), but not for one a click happened to focus, nor for a switch, radio or slider, where Enter does nothing.
+ */
+export function leavesEnterToFocus(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement) || target === document.body) return false;
+  if (isEditableTarget(target)) return true;
+  if (target instanceof HTMLInputElement && ENTER_DOES_NOTHING.has(target.type)) return false;
+  return isKeyboardFocused(target);
 }
 
 export interface ModifierTracker {
