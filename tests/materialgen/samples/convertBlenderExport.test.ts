@@ -92,7 +92,7 @@ describe('convertBlenderExport: the project record', () => {
 
   it('TestR8_the_record_takes_name_size_preset_and_preview_from_material_json', async () => {
     const { record } = await importedRecord(blenderExport());
-    expect(record).toMatchObject({ name: 'Rocky Desert', size: SIZE, colorMode: 'albedo', presetId: 'preset-1', prompt: '', referenceImages: [] });
+    expect(record).toMatchObject({ name: 'Rocky Desert', size: SIZE, colorMode: 'albedo', presetId: 'preset-default', prompt: '', referenceImages: [] });
     expect(record.thumbnailKey).toBeUndefined();
     expect(record.preview).toMatchObject({ tilingX: 2, tilingY: 3, heightScale: 0.05, heightLevel: 0.4 });
   });

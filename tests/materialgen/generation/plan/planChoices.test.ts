@@ -10,10 +10,11 @@ const MAX_TEXTURE = 4096;
 const preset = (id: string) => buildPresetPlan(id, catalog, MAX_TEXTURE)!;
 
 describe('materialgen/generation plan choices', () => {
-  it('R1 the select lists the three Full material presets and Single map under Presets, then saved setups under Saved setups, and Custom only when it is the value', () => {
+  it('R1 R2a the select lists Default, the three Full material presets and Single map under Presets, then saved setups under Saved setups, and Custom only when it is the value', () => {
     const saved: SavedSetup[] = [{ name: 'Mine', plan: preset('preset-2') }];
-    const options = listPlanChoices(saved, 'preset-1');
+    const options = listPlanChoices(saved, 'preset-default');
     expect(options.map((option) => [option.value, option.label, option.group])).toEqual([
+      ['preset-default', 'Default', 'Presets'],
       ['preset-1', 'Full material: Gemini', 'Presets'],
       ['preset-2', 'Full material: GPT Image', 'Presets'],
       ['preset-3', 'Full material: Gemini + GPT Image', 'Presets'],
@@ -43,7 +44,7 @@ describe('materialgen/generation plan choices', () => {
     const edited = assignMap(preset('preset-1'), 'height', 0);
     expect(readActivePlan({ customPlan: writePlan(edited), presetId: 'preset-2' }, catalog, MAX_TEXTURE)).toEqual(edited);
     expect(readActivePlan({ presetId: 'preset-3' }, catalog, MAX_TEXTURE)).toEqual(preset('preset-3'));
-    expect(readActivePlan({ presetId: 'saved:Gone' }, catalog, MAX_TEXTURE)).toEqual(preset('preset-1'));
+    expect(readActivePlan({ presetId: 'saved:Gone' }, catalog, MAX_TEXTURE)).toEqual(preset('preset-default'));
     expect(readActivePlan({ customPlan: { images: 'broken' }, presetId: 'preset-2' }, catalog, MAX_TEXTURE)).toEqual(preset('preset-2'));
   });
 });

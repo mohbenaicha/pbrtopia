@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PRESET_ID, MATERIAL_SCHEMA_VERSION, newMaterialRecord, referencedBlobKeys, summarizeMaterial, type MaterialRecord } from '@mat/storage/materialRecord';
 import { DEFAULT_PREVIEW_VALUES } from '@mat/storage/previewValues';
+import { PRESET_IDS } from '@mat/generation';
 
 const NOW = '2026-11-10T09:00:00.000Z';
 const fresh = (size: 256 | 512 | 1024 | 2048 | null = null): MaterialRecord => newMaterialRecord({ id: 'm1', name: 'Mossy brick', size, now: NOW });
@@ -72,5 +73,12 @@ describe('materialRecord', () => {
       },
     };
     expect([...referencedBlobKeys(record)].sort()).toEqual(['maps/h1.png', 'maps/h2.png', 'maps/h3.png', 'maps/h4.png', 'maps/h5.png']);
+  });
+});
+
+describe('materialRecord default preset', () => {
+  it('materialgen/generation R2a R70 a new material starts on the Default preset, the first of the presets', () => {
+    expect(fresh(1024).presetId).toBe('preset-default');
+    expect(DEFAULT_PRESET_ID).toBe(PRESET_IDS[0]);
   });
 });

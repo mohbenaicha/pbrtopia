@@ -8,6 +8,16 @@ export type ModelCatalog = Record<Provider, ProviderModelRecord[]>;
 /** Generation R3: "Gemini" and "GPT Image" are the provider's default model for materials; the only model ids the app names (R26). */
 const PRESET_MODEL_IDS: Partial<Record<Provider, string>> = { gemini: 'gemini-nano-banana-2.1', openai: 'gpt-image-2.5-sunburst' };
 
+/** R2a: the id of the Default preset, the first of the presets and the one a new material starts on (storage's DEFAULT_PRESET_ID names the same id). */
+const DEFAULT_PRESET = 'preset-default';
+const DEFAULT_PRESET_LABEL = 'Default';
+const DEFAULT_PRESET_HINT =
+  'Optimal setup for generating color and height (and auto generate normal and occlusion) on one NB 3.0 image (optimal for color and height texture fidelity) and metal-roughness in another Sunburst 2.5 image (optimal for segmentation)';
+
+/** R2a: the two cards of Default, named model by model (not by provider default) with the resolution and level the preset states. */
+const DEFAULT_PRESET_IMAGE: SheetSettings = { provider: 'gemini', modelId: 'gemini-nano-banana-3', resolutionKey: '1K', quality: 'minimal' };
+const DEFAULT_PRESET_DECOMPOSITION: SheetSettings = { provider: 'openai', modelId: 'gpt-image-2.5-sunburst', resolutionKey: '1K', quality: 'low' };
+
 type PresetRow = readonly [albedo: Provider, height: Provider, decomposition: Provider];
 
 /** R2: the three Full material presets, one map per image (Albedo, Height), decomposition card included. */
@@ -22,12 +32,19 @@ export const SINGLE_MAP_ID = 'single-map';
 const SINGLE_MAP_LABEL = 'Single map';
 const SINGLE_MAP_HINT = 'Makes one map (pick it with the tabs below). Height and Metal-Roughness use the current Albedo.';
 
-export const PRESET_IDS: readonly string[] = [...Object.keys(PRESET_ROWS), SINGLE_MAP_ID];
+/** R2, R2a: Default first, then the Full material presets, then Single map. */
+export const PRESET_IDS: readonly string[] = [DEFAULT_PRESET, ...Object.keys(PRESET_ROWS), SINGLE_MAP_ID];
 
-export const describePreset = (presetId: string): string => (presetId === SINGLE_MAP_ID ? SINGLE_MAP_LABEL : (PRESET_ROWS[presetId]?.label ?? 'Custom'));
+export function describePreset(presetId: string): string {
+  if (presetId === DEFAULT_PRESET) return DEFAULT_PRESET_LABEL;
+  return presetId === SINGLE_MAP_ID ? SINGLE_MAP_LABEL : (PRESET_ROWS[presetId]?.label ?? 'Custom');
+}
 
 /** The tooltip of a preset's row: what it builds. */
-export const describePresetHint = (presetId: string): string | undefined => (presetId === SINGLE_MAP_ID ? SINGLE_MAP_HINT : PRESET_ROWS[presetId]?.hint);
+export function describePresetHint(presetId: string): string | undefined {
+  if (presetId === DEFAULT_PRESET) return DEFAULT_PRESET_HINT;
+  return presetId === SINGLE_MAP_ID ? SINGLE_MAP_HINT : PRESET_ROWS[presetId]?.hint;
+}
 
 /** R3: the model a preset names, from the catalog (providers with a key), else the shipped table so the settings are sensible before a key exists; null when neither lists it. */
 function resolvePresetModel(provider: Provider, catalog: ModelCatalog): ProviderModelRecord | null {
@@ -43,6 +60,7 @@ function presetSettings(provider: Provider, catalog: ModelCatalog, maxTextureSiz
 
 /** R2, R3: the plan of a preset, or null for an id that is not a preset. */
 export function buildPresetPlan(presetId: string, catalog: ModelCatalog, maxTextureSize: number): GenerationPlan | null {
+  if (presetId === DEFAULT_PRESET) return { images: [{ maps: ['albedo', 'height'], settings: { ...DEFAULT_PRESET_IMAGE } }], decomposition: { ...DEFAULT_PRESET_DECOMPOSITION } };
   if (presetId === SINGLE_MAP_ID) return { images: [{ maps: ['albedo'], settings: presetSettings('openai', catalog, maxTextureSize) }], decomposition: null };
   const entry = PRESET_ROWS[presetId];
   if (entry === undefined) return null;

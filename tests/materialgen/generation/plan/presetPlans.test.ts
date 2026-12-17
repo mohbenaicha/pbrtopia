@@ -8,6 +8,45 @@ const MAX_TEXTURE = 16384;
 const full: ModelCatalog = { gemini: KNOWN_MODELS.filter((model) => model.provider === 'gemini'), openai: KNOWN_MODELS.filter((model) => model.provider === 'openai'), openrouter: [] };
 const model = (id: string) => KNOWN_MODELS.find((candidate) => candidate.id === id)!;
 
+const DEFAULT_PRESET = 'preset-default';
+
+describe('materialgen/generation R2a the Default preset', () => {
+  it('R2a Default is one image holding Albedo and Height on Nano Banana 3 at 1K, minimal, and Metal-Roughness on GPT Image 2.5 Sunburst at 1K, low', () => {
+    const plan = buildPresetPlan(DEFAULT_PRESET, full, MAX_TEXTURE)!;
+    expect(plan.images).toEqual([{ maps: ['albedo', 'height'], settings: { provider: 'gemini', modelId: 'gemini-nano-banana-3', resolutionKey: '1K', quality: 'minimal' } }]);
+    expect(plan.decomposition).toEqual({ provider: 'openai', modelId: 'gpt-image-2.5-sunburst', resolutionKey: '1K', quality: 'low' });
+  });
+
+  it('R2a Default is the first entry of the Presets list', () => {
+    expect(PRESET_IDS[0]).toBe(DEFAULT_PRESET);
+    expect(describePreset(DEFAULT_PRESET)).toBe('Default');
+  });
+
+  it('R2a its tooltip names what it builds: colour and height on one NB 3.0 image, Normal and Occlusion computed, Metal-Roughness on a Sunburst 2.5 image', () => {
+    expect(describePresetHint(DEFAULT_PRESET)).toBe(
+      'Optimal setup for generating color and height (and auto generate normal and occlusion) on one NB 3.0 image (optimal for color and height texture fidelity) and metal-roughness in another Sunburst 2.5 image (optimal for segmentation)',
+    );
+  });
+
+  it('R2a R3 the preset is still applied, from the shipped table, when the catalog lists neither model', () => {
+    const empty: ModelCatalog = { gemini: [], openai: [], openrouter: [] };
+    const plan = buildPresetPlan(DEFAULT_PRESET, empty, MAX_TEXTURE)!;
+    expect(plan.images[0]!.settings).toMatchObject({ modelId: 'gemini-nano-banana-3', resolutionKey: '1K', quality: 'minimal' });
+    expect(plan.decomposition).toMatchObject({ modelId: 'gpt-image-2.5-sunburst', quality: 'low' });
+  });
+
+  it('R1 R4 R2a the plan shows as Default while it equals the preset, and as Custom after an edit', () => {
+    const plan = buildPresetPlan(DEFAULT_PRESET, full, MAX_TEXTURE)!;
+    expect(detectPlanEntry(plan, [], full, MAX_TEXTURE)).toBe(DEFAULT_PRESET);
+    const edited = { ...plan, decomposition: { ...plan.decomposition!, quality: 'medium' } };
+    expect(detectPlanEntry(edited, [], full, MAX_TEXTURE)).toBe('custom');
+  });
+
+  it('R2a the other presets are unchanged: Gemini ones keep Nano Banana 2.1', () => {
+    expect(buildPresetPlan('preset-1', full, MAX_TEXTURE)!.images[0]!.settings.modelId).toBe('gemini-nano-banana-2.1');
+  });
+});
+
 describe('materialgen/generation R2 R3 presets', () => {
   it('R2 every Full material preset has Image 1 Albedo, Image 2 Height and the decomposition card', () => {
     for (const id of ['preset-1', 'preset-2', 'preset-3']) {
@@ -15,11 +54,11 @@ describe('materialgen/generation R2 R3 presets', () => {
       expect(plan.images.map((image) => image.maps)).toEqual([['albedo'], ['height']]);
       expect(plan.decomposition).not.toBeNull();
     }
-    expect(PRESET_IDS).toEqual(['preset-1', 'preset-2', 'preset-3', SINGLE_MAP_ID]);
+    expect(PRESET_IDS).toEqual([DEFAULT_PRESET, 'preset-1', 'preset-2', 'preset-3', SINGLE_MAP_ID]);
   });
 
-  it('R1 R2 the three presets are named Full material: Gemini, Full material: GPT Image and Full material: Gemini + GPT Image, then Single map', () => {
-    expect(PRESET_IDS.map(describePreset)).toEqual(['Full material: Gemini', 'Full material: GPT Image', 'Full material: Gemini + GPT Image', 'Single map']);
+  it('R1 R2 R2a the presets are named Default, Full material: Gemini, Full material: GPT Image and Full material: Gemini + GPT Image, then Single map', () => {
+    expect(PRESET_IDS.map(describePreset)).toEqual(['Default', 'Full material: Gemini', 'Full material: GPT Image', 'Full material: Gemini + GPT Image', 'Single map']);
     expect(describePreset('custom')).toBe('Custom');
     expect(describePresetHint(SINGLE_MAP_ID)).toMatch(/one map/i);
   });
@@ -114,10 +153,19 @@ describe('materialgen/generation R1 R4 R20 the select value', () => {
 });
 
 describe('materialgen/generation R16 R27 R28 R29 minimums and retargeting', () => {
-  it('R27 GPT Image 2.5 and 2.6 do not offer low, and start on medium', () => {
-    for (const id of ['gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']) {
+  it('R27 GPT Image 2.6 does not offer low, and starts on medium', () => {
+    for (const id of ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']) {
       const options = listCardOptions(model(id), MAX_TEXTURE);
       expect(options.qualityLevels).not.toContain('low');
+      expect(options.qualityLevels).toContain('medium');
+      expect(options.startQuality).toBe('medium');
+    }
+  });
+
+  it('R27 R2a GPT Image 2.5 offers low (the minimum is a default there, not a floor) and still starts on medium', () => {
+    for (const id of ['gpt-image-2.5-sunburst', 'gpt-image-2.5-flare']) {
+      const options = listCardOptions(model(id), MAX_TEXTURE);
+      expect(options.qualityLevels).toContain('low');
       expect(options.qualityLevels).toContain('medium');
       expect(options.startQuality).toBe('medium');
     }

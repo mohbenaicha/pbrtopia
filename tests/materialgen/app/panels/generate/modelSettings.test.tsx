@@ -33,11 +33,11 @@ describe('materialgen/generation Model settings', () => {
     expect(screen.getAllByRole('combobox').map((box) => box.getAttribute('aria-labelledby') && document.getElementById(box.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Preset', 'Model', 'Resolution', 'Quality']);
   });
 
-  it('R1 the Preset select lists the three Full material presets and Single map, and choosing one hands its value over', () => {
+  it('R1 R2a the Preset select lists Default, the three Full material presets and Single map, and choosing one hands its value over', () => {
     const generation = renderSection();
     fireEvent.click(screen.getByRole('combobox', { name: 'Preset' }));
     const options = screen.getAllByRole('option');
-    expect(options.map((option) => option.textContent)).toEqual(['Full material: Gemini', 'Full material: GPT Image', 'Full material: Gemini + GPT Image', 'Single map']);
+    expect(options.map((option) => option.textContent)).toEqual(['Default', 'Full material: Gemini', 'Full material: GPT Image', 'Full material: Gemini + GPT Image', 'Single map']);
     for (const option of options) expect(describeTooltipOf(option).length).toBeGreaterThan(10); // each says what it is about on hover
     fireEvent.click(screen.getByRole('option', { name: 'Full material: Gemini + GPT Image' }));
     expect(generation.choice.choose).toHaveBeenCalledWith('preset-3');

@@ -5,7 +5,7 @@ import { DEFAULT_PREVIEW_VALUES, type PreviewValues } from './previewValues';
 // What a material project remembers, as JSON (app R26). No field holds image data; maps point at files by key.
 
 export const MATERIAL_SCHEMA_VERSION = 1;
-export const DEFAULT_PRESET_ID = 'preset-1';
+export const DEFAULT_PRESET_ID = 'preset-default'; // the Default preset of generation R2a (a test pins it to the first of PRESET_IDS)
 
 export { MATERIAL_SIZES };
 export type { DerivedFromRecord, MapRecord, MapUndoEntry, MaterialSize };
