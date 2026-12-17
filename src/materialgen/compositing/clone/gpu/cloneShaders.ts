@@ -48,13 +48,16 @@ export function createColourCaptureMaterial(albedo: Texture): ShaderMaterial {
   });
 }
 
-/** Height, roughness and metal of the lifted rectangle in one texture (r, g, b); height is 0 when the map does not exist (clone R14). */
-export function createSurfaceCaptureMaterial(orm: Texture, height: Texture | null): ShaderMaterial {
+/**
+ * Height, roughness, metal and occlusion of the lifted rectangle in one texture (r, g, b, a); height is 0 when the map does not exist (clone R14), and the occlusion
+ * is 1 when the material has none (clone R30: the alpha was a constant 1, so the layer costs no more).
+ */
+export function createSurfaceCaptureMaterial(orm: Texture, height: Texture | null, hasAo: boolean): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: SCREEN_VERTEX,
-    fragmentShader: `${CAPTURE_HEAD} uniform sampler2D uOrm; uniform sampler2D uHeight; uniform float uHasHeight;
-      void main() { vec2 uv = pictureUv(); vec4 roughMetal = texture2D(uOrm, uv); gl_FragColor = vec4(uHasHeight * texture2D(uHeight, uv).r, roughMetal.g, roughMetal.b, 1.0); }`,
-    uniforms: { uOrm: { value: orm }, uHeight: { value: height ?? orm }, uHasHeight: { value: height === null ? 0 : 1 }, uOrigin: { value: [0, 0] }, uSide: { value: 1 } },
+    fragmentShader: `${CAPTURE_HEAD} uniform sampler2D uOrm; uniform sampler2D uHeight; uniform float uHasHeight; uniform float uHasAo;
+      void main() { vec2 uv = pictureUv(); vec4 packed = texture2D(uOrm, uv); gl_FragColor = vec4(uHasHeight * texture2D(uHeight, uv).r, packed.g, packed.b, mix(1.0, packed.r, uHasAo)); }`,
+    uniforms: { uOrm: { value: orm }, uHeight: { value: height ?? orm }, uHasHeight: { value: height === null ? 0 : 1 }, uHasAo: { value: hasAo ? 1 : 0 }, uOrigin: { value: [0, 0] }, uSide: { value: 1 } },
     depthTest: false, depthWrite: false, blending: NoBlending,
   });
 }
@@ -115,7 +118,7 @@ export interface BakeSources { colour: Texture; surface: Texture; normal: Textur
 export function createBakeMaterial(kind: BakeKind, sources: BakeSources, normalYSign: number): ShaderMaterial {
   const output: Record<BakeKind, string> = {
     albedo: 'gl_FragColor = vec4(texture2D(uColour, vLocal).rgb, alpha);',
-    orm: 'vec4 surface = texture2D(uSurface, vLocal); gl_FragColor = vec4(0.0, surface.g, surface.b, alpha);',
+    orm: 'vec4 surface = texture2D(uSurface, vLocal); gl_FragColor = vec4(surface.a, surface.g, surface.b, alpha);', // surface.a is the occlusion (clone R30); the baker masks it off when the material has none
     height: 'gl_FragColor = vec4(texture2D(uSurface, vLocal).r, 0.0, 0.0, alpha);',
     slope: 'gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);',
     override: `

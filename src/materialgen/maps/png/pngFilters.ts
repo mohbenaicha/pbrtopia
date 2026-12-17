@@ -49,6 +49,23 @@ function rowCost(row: Uint8Array, previous: Uint8Array | null, type: number, bpp
   return cost;
 }
 
+/** Maps R75: every row with the Up filter (type 2), the cheap choice for stored working copies; the first row is stored as it is. */
+export function applyUpFilter(raw: Uint8Array, rowBytes: number, height: number): Uint8Array {
+  const out = new Uint8Array((rowBytes + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const at = y * (rowBytes + 1);
+    const from = y * rowBytes;
+    out[at] = 2;
+    if (y === 0) {
+      out.set(raw.subarray(0, rowBytes), at + 1);
+      continue;
+    }
+    const above = from - rowBytes;
+    for (let x = 0; x < rowBytes; x += 1) out[at + 1 + x] = (raw[from + x]! - raw[above + x]!) & 255;
+  }
+  return out;
+}
+
 /** Filters every row, choosing per row the filter with the smallest sum of absolute residuals. */
 export function applyFilters(raw: Uint8Array, rowBytes: number, height: number, bpp: number): Uint8Array {
   const out = new Uint8Array((rowBytes + 1) * height);

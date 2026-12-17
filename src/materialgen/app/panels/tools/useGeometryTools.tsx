@@ -1,13 +1,14 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DISCLOSURE_ICON_PIXELS, Icon, IconButton } from '@shared/ui-kit';
 import { editKindOf, type CropRect, type MirrorPlan, type PixelImage, type SeamParams } from '@mat/imageops';
-import { kindLabel, readMapPixels, type MapKind, type MapsController, type MapsState } from '@mat/maps';
+import { hasMasks, kindLabel, readMapPixels, type MapKind, type MapsController, type MapsState } from '@mat/maps';
 import type { ToolTransform, ToolView } from '@mat/preview';
 import type { ColorMode, PreviewValues } from '@mat/storage';
 import { applyGeometryOp, type GeometryOpResult, type GeometryPorts } from '../../imageops/applyGeometryOp';
 import type { GeometryOps } from '../../imageops/useImageopsSessions';
 import { GeometryToolPanel, type GeometryToolName } from './GeometryToolPanel';
 import { mapsSignature } from './mapsSignature';
+import { MASKS_HINT_SENTENCE, masksNoteFor } from './MasksNote';
 import { ToolLiveContext } from './ToolLiveContext';
 import type { ToolOutcome } from './useToolApply';
 
@@ -129,7 +130,7 @@ export function useGeometryTools({ state, colorMode, canWrite, readOnlyReason, o
     return kind === undefined ? null : readMapPixels(await readBlob(baseKeys[kind]!));
   };
   const button = (label: keyof typeof TOOL_HINT, icon: 'crop' | 'mirror' | 'swap' | 'seam', onClick: () => void): React.JSX.Element => (
-    <IconButton label={label} hint={TOOL_HINT[label]} icon={<Icon name={icon} size={DISCLOSURE_ICON_PIXELS} />} disabled={reason !== undefined} {...(reason ? { disabledReason: reason } : {})} onClick={onClick} />
+    <IconButton label={label} hint={label === 'Swap diagonals' && hasMasks(state) ? `${TOOL_HINT[label]} ${MASKS_HINT_SENTENCE}` : TOOL_HINT[label]} icon={<Icon name={icon} size={DISCLOSURE_ICON_PIXELS} />} disabled={reason !== undefined} {...(reason ? { disabledReason: reason } : {})} onClick={onClick} />
   );
   // R75: the first Blend edges transform opens the viewport's view through the owner's state; every tick after it goes to the live feed alone (no render above the viewport).
   const onTransform = (transform: ToolTransform): void => {
@@ -164,6 +165,7 @@ export function useGeometryTools({ state, colorMode, canWrite, readOnlyReason, o
           tiling={tiling}
           onTilingChange={onTilingChange}
           onClose={close}
+          footer={masksNoteFor(state)}
         />
       ) : null,
   };

@@ -60,7 +60,7 @@ export function createCloneLayer(renderer: WebGLRenderer, painter: StampPainter,
       material.dispose();
     };
     pass(createColourCaptureMaterial(painter.texture('albedo')), colour);
-    pass(createSurfaceCaptureMaterial(painter.texture('orm'), hasHeight ? painter.texture('height') : null), surface);
+    pass(createSurfaceCaptureMaterial(painter.texture('orm'), hasHeight ? painter.texture('height') : null, painter.hasMap('ao')), surface);
     if (normal !== null) pass(createNormalCaptureMaterial(painter.texture('normal')), normal);
     for (const target of targets) {
       rebuildMipmapsOf(renderer, target.texture);

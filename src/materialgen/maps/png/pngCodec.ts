@@ -1,7 +1,7 @@
 import { unzlibSync, zlibSync } from 'fflate';
 import type { PixelImage } from '@shared/materialMasks';
 import { PNG_SIGNATURE, PngError, readChunks, writeChunk } from './pngChunks';
-import { applyFilters, removeFilters } from './pngFilters';
+import { applyFilters, applyUpFilter, removeFilters } from './pngFilters';
 
 export { PngError };
 
@@ -44,16 +44,25 @@ function join(parts: Uint8Array[]): Uint8Array {
 
 const COLOR_TYPE_OF_CHANNELS = { 1: 0, 3: 2, 4: 6 } as const;
 
-/** R58: colour type 0 (grey), 2 (RGB), 3 (indexed) or 6 (RGBA), 8 bits per channel. */
-export function encodePng(image: DecodedPng): Uint8Array {
+/** Maps R75: 'best' picks a filter per row and compresses at zlib level 6 (exports); 'fast' uses the Up filter and level 3 (stored working copies). */
+export interface EncodePngOptions {
+  effort?: 'best' | 'fast';
+}
+
+const FAST_ZLIB_LEVEL = 3;
+
+/** R58: colour type 0 (grey), 2 (RGB), 3 (indexed) or 6 (RGBA), 8 bits per channel. R75: `options.effort` is 'best' unless told otherwise. */
+export function encodePng(image: DecodedPng, options: EncodePngOptions = {}): Uint8Array {
   const indexed = isIndexedImage(image);
   const channels = indexed ? 1 : image.channels;
   const colorType = indexed ? 3 : COLOR_TYPE_OF_CHANNELS[channels];
   const raw = indexed ? image.indices : image.data;
-  const filtered = applyFilters(raw, image.width * channels, image.height, channels);
+  const rowBytes = image.width * channels;
+  const fast = options.effort === 'fast';
+  const filtered = fast ? applyUpFilter(raw, rowBytes, image.height) : applyFilters(raw, rowBytes, image.height, channels);
   const parts = [PNG_SIGNATURE, writeChunk('IHDR', header(image.width, image.height, colorType))];
   if (indexed) parts.push(writeChunk('PLTE', image.palette));
-  parts.push(writeChunk('IDAT', zlibSync(filtered)), writeChunk('IEND', new Uint8Array()));
+  parts.push(writeChunk('IDAT', fast ? zlibSync(filtered, { level: FAST_ZLIB_LEVEL }) : zlibSync(filtered)), writeChunk('IEND', new Uint8Array()));
   return join(parts);
 }
 

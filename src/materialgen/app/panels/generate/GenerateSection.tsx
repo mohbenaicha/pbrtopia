@@ -1,5 +1,6 @@
-import { Button, ConfirmDialog, Icon, IconButton, Spinner } from '@shared/ui-kit';
+import { Button, ConfirmDialog, HazardStrip, Icon, IconButton, Spinner } from '@shared/ui-kit';
 import type { GenerationPanel } from '@mat/generation';
+import { shouldTipSeparateMasks } from '@mat/generation/plan/maskTip';
 import { describeGenerateBlock, READ_ONLY_REASON } from '../generateReason';
 import { PlanSummary } from './PlanSummary';
 import { RunOutcome } from './RunOutcome';
@@ -12,6 +13,8 @@ interface GenerateSectionProps {
 }
 
 const CUSTOM_SETUP_RUNNING = 'Custom setup is off while images are being generated.';
+const SEPARATE_MASKS_TIP = "Tip: it's advised to generate Metal-Roughness separately."; // mask-notices R18
+const SEPARATE_MASKS_DETAILS = 'Generate Color and Height, edit for seams, stamp and clone until you are happy with the result, then generate Metal-Roughness, which makes a fixed set of segmentation masks.';
 
 const describeProgress = (finished: number, total: number): string => (total === 0 ? 'Starting' : `${finished} of ${total} images`);
 
@@ -24,6 +27,9 @@ export function GenerateSection({ generation, prompt, canWrite, onCustomSetup }:
 
   return (
     <>
+      {!run.running && shouldTipSeparateMasks(generation.choice.plan) && (
+        <HazardStrip tone="tip" details={SEPARATE_MASKS_DETAILS}>{SEPARATE_MASKS_TIP}</HazardStrip>
+      )}
       <div className="material-panel__generate" data-tutorial="generate-button">
         {run.running ? (
           <Button onClick={run.cancel}>Cancel</Button>

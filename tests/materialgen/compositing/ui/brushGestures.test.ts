@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { createModifierTracker, createResizeAnchor, createWheelNotches, isEditableTarget, WHEEL_NOTCH } from '@mat/compositing/ui/brushGestures';
+import { createModifierTracker, createResizeAnchor, createWheelNotches, isEditableTarget, leavesEnterToFocus, WHEEL_NOTCH } from '@mat/compositing/ui/brushGestures';
 
 describe('brushGestures: modifiers (compositing R38, shared by Stamp and Clone)', () => {
   it('TestR38_remembers_alt_and_shift_from_any_event_and_clears_on_blur', () => {
@@ -69,5 +69,66 @@ describe('brushGestures: editable targets (compositing R19)', () => {
     expect(isEditableTarget(document.createElement('select'))).toBe(true);
     expect(isEditableTarget(document.createElement('div'))).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
+  });
+
+  it('TestClone_R29_a_switch_checkbox_radio_or_slider_is_not_a_place_the_user_types_into', () => {
+    for (const type of ['checkbox', 'radio', 'range', 'button', 'submit']) {
+      const input = document.createElement('input');
+      input.type = type;
+      expect(isEditableTarget(input)).toBe(false);
+    }
+    for (const type of ['text', 'search', 'number', 'email', 'password', 'url', 'tel']) {
+      const input = document.createElement('input');
+      input.type = type;
+      expect(isEditableTarget(input)).toBe(true);
+    }
+  });
+});
+
+/** An element that reports itself keyboard-focused or not: jsdom has no pointer, so the match is stubbed. */
+function focused(element: HTMLElement, byKeyboard: boolean): HTMLElement {
+  const original = element.matches.bind(element);
+  Object.defineProperty(element, 'matches', { configurable: true, value: (selector: string) => (selector === ':focus-visible' ? byKeyboard : original(selector)) });
+  return element;
+}
+
+describe('brushGestures: who keeps Enter (clone R29)', () => {
+  it('TestClone_R29_nothing_focused_or_a_plain_element_keeps_no_Enter', () => {
+    expect(leavesEnterToFocus(null)).toBe(false);
+    expect(leavesEnterToFocus(document.body)).toBe(false);
+    expect(leavesEnterToFocus(document.createElement('div'))).toBe(false);
+  });
+
+  it('TestClone_R29_text_entry_keeps_Enter', () => {
+    expect(leavesEnterToFocus(document.createElement('input'))).toBe(true);
+    expect(leavesEnterToFocus(document.createElement('textarea'))).toBe(true);
+    expect(leavesEnterToFocus(document.createElement('select'))).toBe(true);
+  });
+
+  it('TestClone_R29_a_button_focused_by_a_click_does_not_keep_Enter_but_one_reached_by_Tab_does', () => {
+    expect(leavesEnterToFocus(focused(document.createElement('button'), false))).toBe(false);
+    expect(leavesEnterToFocus(focused(document.createElement('button'), true))).toBe(true);
+    const link = document.createElement('a');
+    link.href = '#x';
+    expect(leavesEnterToFocus(focused(link, true))).toBe(true);
+    const widget = document.createElement('div');
+    widget.setAttribute('role', 'combobox');
+    widget.tabIndex = 0;
+    expect(leavesEnterToFocus(focused(widget, false))).toBe(false);
+    expect(leavesEnterToFocus(focused(widget, true))).toBe(true);
+  });
+
+  it('TestClone_R29_a_switch_or_slider_never_keeps_Enter_even_when_reached_by_keyboard', () => {
+    for (const type of ['checkbox', 'radio', 'range']) {
+      const input = document.createElement('input');
+      input.type = type;
+      expect(leavesEnterToFocus(focused(input, true))).toBe(false);
+    }
+  });
+
+  it('TestClone_R29_an_engine_without_focus_visible_support_never_keeps_Enter_for_a_button', () => {
+    const button = document.createElement('button');
+    Object.defineProperty(button, 'matches', { value: () => { throw new SyntaxError('unsupported selector'); } });
+    expect(leavesEnterToFocus(button)).toBe(false);
   });
 });

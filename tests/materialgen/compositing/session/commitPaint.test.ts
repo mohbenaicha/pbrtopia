@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapsState } from '../../../../src/materialgen/maps';
-import { decodePng, type PixelImage } from '../../../../src/materialgen/maps/png/pngCodec';
+import { decodePng, isIndexedImage, type PixelImage } from '../../../../src/materialgen/maps/png/pngCodec';
 import { undoMaps, undoTargets } from '../../../../src/materialgen/maps/mapOperations';
 import { loadPaintMaps, paintedPicturesOf, planCommitPaint } from '../../../../src/materialgen/compositing/session/commitPaint';
 
@@ -20,6 +20,16 @@ describe('materialgen/compositing loading the maps (R20)', () => {
     expect(Array.from(loaded.maps.height!)).toEqual([9, 9, 9, 9]);
     expect(loaded.maps.normal).toBeUndefined();
     expect(loaded.albedoChannels).toBe(3);
+  });
+
+  it('clone R30 the painter is told whether the material has an occlusion map, and the packed texture carries its values', async () => {
+    const state: MapsState = { size: 256, maps: { albedo: record('a'), rough: record('r'), ao: record('o') } };
+    const images: Record<string, PixelImage> = { a: rgb(1, 2, 3), r: grey(77), o: grey(33) };
+    const loaded = await loadPaintMaps(state, async (key) => images[key] ?? null);
+    expect(loaded.maps.hasAo).toBe(true);
+    expect(Array.from(loaded.maps.orm!.subarray(0, 4))).toEqual([33, 77, 0, 255]);
+    const without = await loadPaintMaps({ size: 256, maps: { albedo: record('a'), rough: record('r') } }, async (key) => images[key] ?? null);
+    expect(without.maps.hasAo).toBe(false);
   });
 
   it('R17 with no albedo but a diffuse map, the diffuse is the colour map', async () => {
@@ -43,6 +53,36 @@ describe('materialgen/compositing commit (R22 R20)', () => {
     expect(pictures.colour).toMatchObject({ channels: 3, width: 2 });
     expect(Array.from(pictures.rough!.data)).toEqual([40, 40, 40, 40]);
     expect(Array.from(pictures.metal!.data)).toEqual([50, 50, 50, 50]);
+  });
+
+  it('clone R30 an applied occlusion comes out of the packed bytes (the red channel) as its own picture, never otherwise', () => {
+    const withAo = paintedPicturesOf({ ...bytes, orm: Uint8Array.from([90, 40, 50, 255, 91, 40, 50, 255, 92, 40, 50, 255, 93, 40, 50, 255]), applied: ['rough', 'metal', 'ao'] }, 2, { albedo: 3, normal: 3 });
+    expect(Object.keys(withAo).sort()).toEqual(['ao', 'metal', 'rough']);
+    expect(withAo.ao).toMatchObject({ width: 2, height: 2, channels: 1 });
+    expect(Array.from(withAo.ao!.data)).toEqual([90, 91, 92, 93]);
+    expect(paintedPicturesOf(bytes, 2, { albedo: 3, normal: 3 }).ao).toBeUndefined();
+  });
+
+  it('clone R30 a copied occlusion is written as an edit of the existing map in the same group, keeping its derivation record', async () => {
+    const state: MapsState = { size: 256, maps: { albedo: record('a'), ao: { ...record('o'), derivedFrom: { kind: 'height', key: 'h0' } } } };
+    const pictures = { colour: rgb(1, 2, 3), ao: grey(5) };
+    const plan = await planCommitPaint(state, pictures, 'albedo', io());
+    expect(plan.next.maps.ao).toMatchObject({ undoKey: 'o', undo: { label: 'Paint' }, derivedFrom: { kind: 'height', key: 'h0' } });
+    expect(undoTargets(plan.next, ['albedo']).sort()).toEqual(['albedo', 'ao']);
+  });
+
+  it('R79 a regenerated occlusion replaces the copied one, is written once, and records the new key of its source', async () => {
+    const state: MapsState = { size: 256, maps: { albedo: record('a'), height: record('h'), ao: { ...record('o'), derivedFrom: { kind: 'height', key: 'h' } } } };
+    const pictures = { colour: rgb(1, 2, 3), height: grey(9), ao: grey(5) };
+    const plan = await planCommitPaint(state, pictures, 'albedo', io(), { source: 'height', image: grey(200) });
+    expect(plan.newBlobs.size).toBe(3); // albedo, height and one occlusion
+    const { height, ao } = plan.next.maps;
+    expect(ao).toMatchObject({ undoKey: 'o', derivedFrom: { kind: 'height', key: height!.workingKey } });
+    expect(ao!.workingKey).not.toBe('o');
+    expect(undoTargets(plan.next, ['height']).sort()).toEqual(['albedo', 'ao', 'height']);
+    const decoded = await decodePng(new Uint8Array(await plan.newBlobs.get(ao!.workingKey)!.arrayBuffer()));
+    if (isIndexedImage(decoded)) throw new Error('indexed');
+    expect(Array.from(decoded.data)).toEqual([200, 200, 200, 200]);
   });
 
   it('R22 each painted map gets a new working file and its own undo entry, in one commit', async () => {

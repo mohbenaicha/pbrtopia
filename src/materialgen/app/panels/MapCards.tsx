@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useRevealOnTour } from '@shared/tutorial';
 import { REVEAL_MAP_ACTIONS } from '@mat/tutorial';
 import type { RawRecord } from '@shared/projects';
-import { ConfirmDialog, Disclosure, ImageViewer } from '@shared/ui-kit';
+import { ConfirmDialog, Disclosure, HazardStrip, ImageViewer } from '@shared/ui-kit';
 import { aoSourceFor, aoValuesFor, normalValuesFor, readAoSettings, readNormalSettings, writeAoSettings, writeNormalSettings, type AoSource, type EditValues } from '@mat/imageops';
-import { MapCard, buildCardModel, kindLabel, readMapPixels, type MapCardActions, type MapKind, type MapRecord, type MapsController, type MapsState } from '@mat/maps';
+import { MapCard, buildCardModel, kindLabel, needsConfirmation, openReplace, readMapPixels, reconcileReplace, slotOfKind, takeReplace, type MapCardActions, type MapKind, type MapRecord, type MapsController, type MapsState, type PendingReplace, type ReplaceRequest, type Slot } from '@mat/maps';
 import type { ColorMode, MaterialRecord, PreviewValues } from '@mat/storage';
 import { regenerateAo } from '../imageops/regenerateAo';
 import { regenerateNormal } from '../imageops/regenerateNormal';
@@ -42,6 +42,16 @@ interface MapCardsProps {
   /** The project's tiling and how to change it, for Blend edges' Tiling preview rows (imageops R88). */
   tiling: { x: number; y: number };
   onTilingChange(patch: Partial<Pick<PreviewValues, 'tilingX' | 'tilingY'>>): void;
+}
+
+const GRID_COLUMNS = 2; // the slot-card grid is two columns wide (MapCard.css)
+
+/** Mask-notices R8, R9, R19: the confirm strip's question. The Color card's masks go out of date; Normal and Height may fall out of line with the albedo and the masks. */
+function askReplaceText(kind: MapKind, request: ReplaceRequest, colorMode: ColorMode): string {
+  if (slotOfKind(kind) !== 'color') return `Restoring the original ${kindLabel(kind, colorMode).toLowerCase()} may leave it out of line with the ${colorMode} and the material masks. Restore anyway?`;
+  return request.action === 'restore'
+    ? `Restoring the original ${colorMode} leaves the material masks out of date. Restore anyway?`
+    : `A new ${colorMode} leaves the material masks out of date. Replace anyway?`;
 }
 
 /** Maps R46: the shared zoomable viewer on the map's current picture, and nothing else. */
@@ -122,6 +132,14 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
   });
   const paintTool = usePaintTool({
     state, canWrite, readOnlyReason: READ_ONLY_REASON, opOpen: dialogOpen || working || geometryToolOpen, busy: busy.size > 0, controller, readBlob,
+    renderOcclusion: async (source, image) => { // compositing R79: the Regenerate button's settings, applied to the painted picture
+      const session = await sessions.openAo(image, source);
+      try {
+        return await session.renderFinal(aoValuesFor(aoSettings, source));
+      } finally {
+        session.close();
+      }
+    },
     onToolOpenChange: (open) => {
       setPaintOpen(open);
       if (open) setMapsOpen(true); // the panel is in the Maps section, so it must be in view
@@ -155,11 +173,48 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
     if (viewedMapGone) setViewing(null); // the map was cleared while its picture was open
   }, [viewedMapGone]);
 
+  // Mask-notices R8-R13: a replace action on the Color card with masks present waits for the strip's Yes. The pending request is reconciled at every render,
+  // so it can never act on a state it was not asked about; the effect then lets go of what render already ignored.
+  const [pending, setPending] = useState<PendingReplace | null>(null);
+  const asking = reconcileReplace(pending, state, canWrite, { opOpen, mapsOpen });
+  useEffect(() => {
+    if (asking !== pending) setPending(null);
+  }, [asking, pending]);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const hadStrip = useRef(false);
+  useEffect(() => {
+    if (asking !== null) {
+      hadStrip.current = true;
+      return;
+    }
+    if (!hadStrip.current) return;
+    hadStrip.current = false;
+    const active = document.activeElement;
+    if (active === null || active === document.body) gridRef.current?.firstElementChild?.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); // R1: focus lost with the strip returns to the Color card
+  }, [asking]);
+  const runReplace = (kind: MapKind, request: ReplaceRequest): void => {
+    if (request.action === 'restore') void controller.restoreOriginal(kind);
+    else void controller.dropFiles(kind, [...request.files]);
+  };
+  const [askSerial, setAskSerial] = useState(0); // a new request remounts the strip, so focus goes back to its No (R1, R11)
+  const askOrRun = (kind: MapKind, request: ReplaceRequest): void => {
+    const refused = !canWrite || opOpen || busy.has(kind) || busy.has('size'); // the controller refuses these in its own words: no question to ask first
+    if (!refused && needsConfirmation(state, kind, request)) {
+      setPending(openReplace(state, canWrite, kind, request));
+      setAskSerial((serial) => serial + 1);
+    } else runReplace(kind, request);
+  };
+  const answerYes = (): void => {
+    const taken = takeReplace(asking, state, canWrite); // clears the request before the action starts (R12)
+    setPending(taken.pending);
+    if (taken.run !== null) runReplace(taken.run.kind, taken.run.request);
+  };
+
   const actions = useMemo<MapCardActions>(
     () => ({
-      dropFiles: (kind, files) => void controller.dropFiles(kind, files),
+      dropFiles: (kind, files) => askOrRun(kind, { action: 'drop', files }),
       undo: (kinds) => void controller.undo(kinds),
-      restoreOriginal: (kind) => void controller.restoreOriginal(kind),
+      restoreOriginal: (kind) => askOrRun(kind, { action: 'restore' }),
       requestClear: setClearing,
       view: setViewing,
       filter: (kind) => {
@@ -169,7 +224,24 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
       download: (kind) => void controller.download(kind),
       refuseDrop: controller.refuse,
     }),
-    [controller, state.maps],
+    [controller, state, canWrite],
+  );
+  const askedIndex = (CARD_SLOTS as readonly Slot[]).indexOf(asking === null ? 'color' : slotOfKind(asking.kind));
+  const stripAfter = Math.min(CARD_SLOTS.length - 1, askedIndex - (askedIndex % GRID_COLUMNS) + GRID_COLUMNS - 1); // the last card of the row holding the asked card (R10)
+  const busyColour = asking !== null && (busy.has(asking.kind) || busy.has('size'));
+  const replaceStrip = asking === null ? null : (
+    <div className="map-grid__notice" style={{ gridColumn: '1 / -1' }}>
+      <HazardStrip
+        key={askSerial}
+        tone="confirm"
+        onYes={answerYes}
+        onNo={() => setPending(null)}
+        yesDisabled={!canWrite || busyColour}
+        yesReason={!canWrite ? READ_ONLY_REASON : 'This map is being changed.'}
+      >
+        {askReplaceText(asking.kind, asking.request, colorMode)}
+      </HazardStrip>
+    </div>
   );
 
   return (
@@ -182,20 +254,22 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
       )}
       <Disclosure title="Maps" open={mapsOpen} onOpenChange={setMapsOpen} keepMounted tutorial="maps-tools" actions={<>{geometryTools.buttons}{paintTool.button}</>}>
         {geometryTools.panel ?? paintTool.panel ?? (
-          <div className="map-grid" data-tutorial="maps-grid" data-tour-actions={tourActions ? '' : undefined}>
-            {CARD_SLOTS.map((slot) => (
-              <MapCard
-                key={slot}
-                tutorial={slot === 'occlusion' ? 'maps-occlusion' : slot === 'normal' ? 'maps-normal' : slot === CARD_SLOTS[0] ? 'maps-card-actions' : undefined}
-                model={buildCardModel(state, slot, colorMode)}
-                canWrite={canWrite}
-                opOpen={opOpen}
-                readOnlyReason={READ_ONLY_REASON}
-                isBusy={(kind) => busy.has(kind) || busy.has('size')}
-                readBlob={readBlob}
-                actions={actions}
-                extras={slot === 'occlusion' ? { ao: aoButtons } : slot === 'normal' ? { normal: normalButtons } : {}}
-              />
+          <div className="map-grid" data-tutorial="maps-grid" data-tour-actions={tourActions ? '' : undefined} ref={gridRef}>
+            {CARD_SLOTS.map((slot, index) => (
+              <Fragment key={slot}>
+                <MapCard
+                  tutorial={slot === 'occlusion' ? 'maps-occlusion' : slot === 'normal' ? 'maps-normal' : slot === CARD_SLOTS[0] ? 'maps-card-actions' : undefined}
+                  model={buildCardModel(state, slot, colorMode)}
+                  canWrite={canWrite}
+                  opOpen={opOpen}
+                  readOnlyReason={READ_ONLY_REASON}
+                  isBusy={(kind) => busy.has(kind) || busy.has('size')}
+                  readBlob={readBlob}
+                  actions={actions}
+                  extras={slot === 'occlusion' ? { ao: aoButtons } : slot === 'normal' ? { normal: normalButtons } : {}}
+                />
+                {index === stripAfter && replaceStrip}
+              </Fragment>
             ))}
           </div>
         )}

@@ -7,7 +7,7 @@ import { createCloneEngine, DEFAULT_CLONE_SETTINGS, type CloneEngine, type Clone
 import { BRUSH_CONTROLS, type BrushParams } from '../plan/brushParams';
 import type { Point } from '../plan/planStamps';
 import { resizeByPointer } from '../plan/resizeByPointer';
-import { createModifierTracker, createResizeAnchor, createWheelNotches, isEditableTarget } from './brushGestures';
+import { createModifierTracker, createResizeAnchor, createWheelNotches, isEditableTarget, leavesEnterToFocus } from './brushGestures';
 import { createCloneOverlay, type CloneOverlay } from './createCloneOverlay';
 import { createHandleLayer, type HandleLayer } from './createHandleLayer';
 import type { PaintWorkspace } from './createPaintWorkspace';
@@ -288,7 +288,7 @@ export function createCloneMode(options: CloneModeOptions): CloneMode {
     modifiers.remember(event);
     if (engine === null || isEditableTarget(event.target)) return;
     if (event.key === 'Escape') escape();
-    else if (event.key === 'Enter' && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
+    else if (event.key === 'Enter' && !event.repeat && !leavesEnterToFocus(event.target)) { // clone R29
       event.preventDefault();
       if (enterEvent(engine.state()).type === 'confirm') confirm();
       else clone();

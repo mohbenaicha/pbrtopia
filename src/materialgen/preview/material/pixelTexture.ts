@@ -6,10 +6,22 @@ export function toRgbaBytes(image: PixelImage): Uint8Array {
   if (image.channels === 4) return image.data;
   const count = image.width * image.height;
   const rgba = new Uint8Array(count * 4);
-  for (let i = 0; i < count; i += 1) {
-    if (image.channels === 1) rgba.fill(image.data[i]!, i * 4, i * 4 + 3);
-    else rgba.set(image.data.subarray(i * 3, i * 3 + 3), i * 4);
-    rgba[i * 4 + 3] = 255;
+  const { data } = image;
+  if (image.channels === 1) {
+    for (let pixel = 0, to = 0; pixel < count; pixel += 1, to += 4) {
+      const value = data[pixel]!;
+      rgba[to] = value;
+      rgba[to + 1] = value;
+      rgba[to + 2] = value;
+      rgba[to + 3] = 255;
+    }
+  } else {
+    for (let pixel = 0, from = 0, to = 0; pixel < count; pixel += 1, from += 3, to += 4) { // R65: no call or view per pixel
+      rgba[to] = data[from]!;
+      rgba[to + 1] = data[from + 1]!;
+      rgba[to + 2] = data[from + 2]!;
+      rgba[to + 3] = 255;
+    }
   }
   return rgba;
 }

@@ -39,6 +39,8 @@ export interface ExportPlan {
   files: PlannedFile[];
   missing: ExportKind[]; // R24: maps with no working copy that this export would have written
   stale: ExportKind[]; // R27
+  /** Mask-notices R15: the labels are exported and were made from an earlier albedo (or the albedo is gone). The dialog notes it; nothing is blocked. */
+  masksStale: boolean;
   warnings: string[];
   /** Which maps feed the packed ORM, or null when none is written (R8). */
   orm: { ao: boolean; rough: boolean; metal: boolean } | null;
@@ -105,11 +107,12 @@ export function planExport(input: ExportInput, options: ExportOptions): ExportPl
   if (options.includeEmissive === true) add('emissive'); // R41: after ao, before the ORM; not a stored map, so never missing
   const orm = options.packing === 'packed' && PACKED_KINDS.some((kind) => present.has(kind)) ? { ao: present.has('ao'), rough: present.has('roughness'), metal: present.has('metallic') } : null;
   if (orm !== null) add('orm');
-  if (options.includeMasks && state.maps.labels !== undefined && input.hasMasks) {
+  const masksExported = options.includeMasks && state.maps.labels !== undefined && input.hasMasks;
+  if (masksExported) {
     add('labels');
     add('masks');
   }
 
   const warnings = !present.has('albedo') && files.length > 0 ? [NO_ALBEDO_WARNING] : [];
-  return { name, files, missing, stale, warnings, orm };
+  return { name, files, missing, stale, masksStale: masksExported && isStale(state, 'labels'), warnings, orm };
 }

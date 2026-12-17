@@ -23,8 +23,13 @@ export function startPlacement(rect: LiftRect, side: number): Placement {
   return { cx: (rect.x + rect.w / 2) / side, cy: (rect.y + rect.h / 2) / side, scale: 1, angle: 0 };
 }
 
-/** Clone R9a: the largest scale at which the rotated half diagonal stays within half the picture, so the copy lands in one picture width (at most four instances). */
-export const maxScaleOf = (frame: CopyFrame): number => Math.min(MAX_SCALE, 0.5 / Math.max(EPSILON, Math.hypot(frame.w, frame.h) / 2));
+/** Clone R9a: how far, in picture widths, a copy's rotated half diagonal may reach: its box is then at most two pictures wide, so three instances per axis. */
+export const MAX_WRAP_REACH = 1;
+/** Clone R9a, R11: the most wrapped instances one copy can have (three per axis). */
+export const MAX_WRAPPED_COPIES = 9;
+
+/** Clone R9a: the largest scale at which the rotated half diagonal stays within one picture (at most nine instances); any lifted box (R6) is within it at scale 1. */
+export const maxScaleOf = (frame: CopyFrame): number => Math.min(MAX_SCALE, MAX_WRAP_REACH / Math.max(EPSILON, Math.hypot(frame.w, frame.h) / 2));
 
 export const clampScale = (frame: CopyFrame, scale: number): number => Math.min(Math.max(scale, MIN_SCALE), Math.max(MIN_SCALE, maxScaleOf(frame)));
 
@@ -53,7 +58,7 @@ const offsetsOf = (position: number, reach: number): number[] => {
   return offsets;
 };
 
-/** Clone R11: the centres, reduced into the picture, at which the copy is drawn so that it continues across the edges: one to four (never more, thanks to R9a). */
+/** Clone R11: the centres, reduced into the picture, at which the copy is drawn so that it continues across the edges: one to nine (never more, thanks to R9a). */
 export function wrappedCopies(frame: CopyFrame, placement: Placement): PlacedCopy[] {
   const box = boundsOf(frame, placement);
   const hx = (box.x1 - box.x0) / 2;

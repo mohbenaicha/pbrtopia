@@ -11,6 +11,7 @@ interface ToolPanelProps {
   onReset: () => void;
   onCancel: () => void;
   onApply: () => void;
+  footer?: ReactNode; // under the action row: a notice the app has for this panel (mask-notices R5); the panel knows nothing of what it says
   children: ReactNode;
 }
 
@@ -18,7 +19,7 @@ interface ToolPanelProps {
  * Imageops R52: the panel of Crop and Mirror. It sits in the left panel in place of the slot cards, so the viewport stays open and live; it is not a
  * dialog. Settings above, then Reset, Cancel and Apply. Escape cancels, except while an Apply is running.
  */
-export function ToolPanel({ title, canApply, applying, error, onReset, onCancel, onApply, children }: ToolPanelProps): React.JSX.Element {
+export function ToolPanel({ title, canApply, applying, error, onReset, onCancel, onApply, footer, children }: ToolPanelProps): React.JSX.Element {
   const heading = useId();
   const state = useRef({ applying, onCancel });
   state.current = { applying, onCancel };
@@ -37,6 +38,7 @@ export function ToolPanel({ title, canApply, applying, error, onReset, onCancel,
         {children}
       </div>
       <div className="tool-panel__actions"><OpActions canApply={canApply} applying={applying} onReset={onReset} onCancel={onCancel} onApply={onApply} /></div>
+      {footer}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Dialog, Select, SegmentedControl, Toggle, Tooltip } from '@shared/ui-kit';
+import { Button, Dialog, HazardStrip, Select, SegmentedControl, Toggle, Tooltip } from '@shared/ui-kit';
 import { EXPORT_TARGET_CARDS, type ExportDialogTarget, type ExportKind } from '@mat/export';
 import { TARGET_LOGO_URLS } from '../../addons/addonFiles';
 import { EmissiveDialog } from './EmissiveDialog';
@@ -63,9 +63,14 @@ function OptionRows({ dialog }: { dialog: ExportDialogState }): React.JSX.Elemen
 }
 
 function FileList({ dialog }: { dialog: ExportDialogState }): React.JSX.Element {
-  const { plan } = dialog;
+  const { plan, colorMode } = dialog;
   return (
     <div className="export-dialog__files">
+      {plan.masksStale && (
+        <HazardStrip tone="note">
+          {`The ${colorMode} changed or was removed after the material masks were made. If it was cropped, mirrored or cloned, the masks no longer line up. They are exported as they are.`}
+        </HazardStrip>
+      )}
       {plan.warnings.map((warning) => <p key={warning} className="export-dialog__warning" role="status">{warning}</p>)}
       <ul aria-label="Files">
         {plan.files.map((file) => (

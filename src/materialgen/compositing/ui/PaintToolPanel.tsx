@@ -15,7 +15,6 @@ import './paintPanel.css';
 /** The words of the panel's messages (compositing R3, R21, R23, R37, R39, R40). */
 export const PAINT_TEXT = {
   tooLargeToUndo: 'This stroke is too large to undo.',
-  occlusion: 'Does not apply to the occlusion map (regenerate it from height).',
   tooManyStamps: 'Too many stamps in one stroke',
 } as const;
 
@@ -47,9 +46,12 @@ interface PaintToolPanelProps {
   notice: 'too-many-stamps' | 'too-large-to-undo' | null;
   error: string | null;
   busy: boolean;
+  /** Clone R28, compositing R79: the line about the occlusion map, or null for none (see `occlusionNoteFor`). */
+  occlusionNote: string | null;
   onDone: () => void;
   onCancel: () => void;
   clone?: CloneSection;
+  footer?: React.ReactNode; // under Cancel and Done: a notice the app has for this panel (mask-notices R5)
 }
 
 /**
@@ -82,13 +84,14 @@ export function PaintToolPanel(props: PaintToolPanelProps): React.JSX.Element {
           <BrushControls brush={brush} onChange={props.onBrushChange} />
         </>
       )}
-      <p className="paint-panel__warning" data-testid="paint-occlusion-warning">{PAINT_TEXT.occlusion}</p>
+      {props.occlusionNote !== null && <p className="paint-panel__warning" data-testid="paint-occlusion-warning">{props.occlusionNote}</p>}
       {message !== null && <p className="paint-panel__notice" role="status">{message}</p>}
       {props.error !== null && <p className="paint-panel__error" role="alert">{props.error}</p>}
       <div className="paint-panel__actions">
         <PaintTip tip="cancel" layout="inline"><Button variant="ghost" disabled={busy} onClick={props.onCancel}>Cancel</Button></PaintTip>
         <PaintTip tip="done" layout="inline"><Button variant="primary" loading={busy} disabled={busy || floating} {...(floating ? { title: CLONE_REASONS.floating } : {})} onClick={props.onDone}>Done</Button></PaintTip>
       </div>
+      {props.footer}
     </div>
   );
 }

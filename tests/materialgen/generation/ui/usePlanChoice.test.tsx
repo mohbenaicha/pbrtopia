@@ -42,10 +42,10 @@ function mount(record: MaterialRecord, initial: SavedSetup[] = []) {
 }
 
 describe('materialgen/generation plan choice', () => {
-  it('R70 a project with no saved plan starts on preset 1', () => {
+  it('R70 R2a a project with no saved plan starts on Default', () => {
     const { result } = mount(base());
-    expect(result.current.entry).toBe('preset-1');
-    expect(result.current.plan).toEqual(preset('preset-1'));
+    expect(result.current.entry).toBe('preset-default');
+    expect(result.current.plan).toEqual(preset('preset-default'));
   });
 
   it('R2 R70 choosing a preset stores its plan and the select value in the record', () => {

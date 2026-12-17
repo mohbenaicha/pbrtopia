@@ -15,7 +15,9 @@ interface FamilyMinimum {
 
 const FAMILY_MINIMUMS: readonly FamilyMinimum[] = [
   { name: 'Gemini image', matches: (model) => model.provider === 'gemini', hiddenQualities: [], startQuality: 'minimal' },
-  { name: 'GPT Image 2.5 and 2.6', matches: (model) => /^gpt-image-2\.[56]-/.test(model.id), hiddenQualities: ['low'], startQuality: 'medium' },
+  // R27 (amended 2026-12-16): 2.5 keeps `low` selectable (the Default preset uses it); 2.6 keeps the floor.
+  { name: 'GPT Image 2.5', matches: (model) => /^gpt-image-2\.5-/.test(model.id), hiddenQualities: [], startQuality: 'medium' },
+  { name: 'GPT Image 2.6', matches: (model) => /^gpt-image-2\.6-/.test(model.id), hiddenQualities: ['low'], startQuality: 'medium' },
 ];
 
 const familyOf = (model: ProviderModelRecord): FamilyMinimum | undefined => FAMILY_MINIMUMS.find((family) => family.matches(model));

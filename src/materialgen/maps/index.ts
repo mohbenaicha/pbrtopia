@@ -7,6 +7,8 @@ export { useMapsController,type BusyTarget, type MapsController, type MapsHost, 
 export type { ImageEdit } from './mapActions';
 export { planCommitMasks, type MasksCommit } from './planCommitMasks';
 export { heightBaseKey } from './heightBase';
+export { hasMasks, isOutOfLineRestore, isReplaceAction } from './maskImpact';
+export { needsConfirmation, openReplace, reconcileReplace, takeReplace, type PendingReplace, type ReplaceRequest } from './replaceRequest';
 export { planPlaceGenerated, type GeneratedMap } from './planPlaceGenerated';
 export { readMapPixels } from './readMapPixels';
 export { findEditedSlot } from './lastEditedSlot';

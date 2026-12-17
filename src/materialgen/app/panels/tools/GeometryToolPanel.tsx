@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { fullRect, type CropEdge, type CropRect, type MirrorPlan, type PixelImage, type SeamParams } from '@mat/imageops';
 import type { ToolTransform } from '@mat/preview';
 import type { PreviewValues } from '@mat/storage';
@@ -21,17 +21,18 @@ interface GeometryToolPanelProps {
   tiling: { x: number; y: number }; // Blend edges' Tiling preview rows (imageops R88)
   onTilingChange(patch: Partial<Pick<PreviewValues, 'tilingX' | 'tilingY'>>): void;
   onClose(): void;
+  footer?: ReactNode; // the notice under the panel's action row (mask-notices R5)
 }
 
 /**
  * Imageops R52-R56: the open Crop or Mirror panel. Each change of its settings becomes the viewport's transform at once (R54); it reads and holds no map,
  * so there is nothing to open or release.
  */
-export function GeometryToolPanel({ tool, size, onTransform, onApplyCrop, onApplyMirror, onApplySeam, readEdgeSource, tiling, onTilingChange, onClose }: GeometryToolPanelProps): React.JSX.Element {
+export function GeometryToolPanel({ tool, size, onTransform, onApplyCrop, onApplyMirror, onApplySeam, readEdgeSource, tiling, onTilingChange, onClose, footer }: GeometryToolPanelProps): React.JSX.Element {
   const rect = useRef<CropRect>(fullRect(size)); // the crop the panel holds and the edge button under the pointer; each shows both (R55)
   const edge = useRef<CropEdge | null>(null);
   const showCrop = (): void => onTransform(cropTransform(rect.current, size, edge.current));
-  if (tool === 'seam') return <SeamPanel tiling={tiling} onTilingChange={onTilingChange} onChange={(params) => onTransform(seamTransform(params))} readEdgeSource={readEdgeSource} onApply={onApplySeam} onClose={onClose} />;
+  if (tool === 'seam') return <SeamPanel tiling={tiling} onTilingChange={onTilingChange} onChange={(params) => onTransform(seamTransform(params))} readEdgeSource={readEdgeSource} onApply={onApplySeam} onClose={onClose} footer={footer} />;
   return tool === 'crop' ? (
     <CropPanel
       size={size}
@@ -39,8 +40,9 @@ export function GeometryToolPanel({ tool, size, onTransform, onApplyCrop, onAppl
       onMark={(next) => { edge.current = next; showCrop(); }}
       onApply={onApplyCrop}
       onClose={onClose}
+      footer={footer}
     />
   ) : (
-    <MirrorPanel onChange={(plan, selection) => onTransform(mirrorTransform(plan, selection))} onApply={onApplyMirror} onClose={onClose} />
+    <MirrorPanel onChange={(plan, selection) => onTransform(mirrorTransform(plan, selection))} onApply={onApplyMirror} onClose={onClose} footer={footer} />
   );
 }

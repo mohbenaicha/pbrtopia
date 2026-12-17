@@ -29,6 +29,8 @@ export interface ImageEdit {
   kind: MapKind;
   image: PixelImage;
   derivedFrom?: DerivedFromRecord;
+  /** R77: the computed map was made from the picture of this kind in the same edit list (an earlier edit); its `derivedFrom` gets that edit's new working key. */
+  derivedFromEdit?: MapKind;
 }
 
 /**
@@ -39,16 +41,26 @@ export async function planApplyEdits(state: MapsState, edits: readonly ImageEdit
   if (edits.length === 0) return { ok: true, plan: { next: state, newBlobs: new Map() } };
   const newBlobs = new Map<string, Blob>();
   const replacing: MapEdit[] = [];
+  const editedKeys = new Map<MapKind, string>(); // R77: the new working key each earlier edit of the list got
   let next = state;
+  const seen = new Set<MapKind>();
+  for (const edit of edits) {
+    if (edit.derivedFromEdit !== undefined && (edit.derivedFrom !== undefined || !seen.has(edit.derivedFromEdit))) {
+      return { ok: false, message: `The ${edit.kind} map cannot be computed from ${edit.derivedFromEdit}: that map is not edited earlier in the same change.` };
+    }
+    seen.add(edit.kind);
+  }
   for (const edit of edits) {
     const key = io.newKey();
+    editedKeys.set(edit.kind, key);
     newBlobs.set(key, await encodePngBlob(edit.image));
+    const derivedFrom: DerivedFromRecord | undefined = edit.derivedFromEdit === undefined ? edit.derivedFrom : { kind: edit.derivedFromEdit, key: editedKeys.get(edit.derivedFromEdit)! };
     if (state.maps[edit.kind] !== undefined) {
-      replacing.push(edit.derivedFrom === undefined ? { kind: edit.kind, workingKey: key } : { kind: edit.kind, workingKey: key, derivedFrom: edit.derivedFrom });
+      replacing.push(derivedFrom === undefined ? { kind: edit.kind, workingKey: key } : { kind: edit.kind, workingKey: key, derivedFrom });
     } else {
       next = placeMap(next, edit.kind, {
         originalKey: key, workingKey: key, width: edit.image.width, height: edit.image.height, source: { kind: 'computed' },
-        ...(edit.derivedFrom === undefined ? {} : { derivedFrom: edit.derivedFrom }),
+        ...(derivedFrom === undefined ? {} : { derivedFrom }),
       });
     }
   }
