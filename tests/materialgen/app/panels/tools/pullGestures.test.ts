@@ -68,3 +68,27 @@ it('R9 R10 modifier moves and captured drags adjust without drawing, cancel rest
   expect(setOrbitFilter).toHaveBeenLastCalledWith(null);
   expect(plane.dispose).toHaveBeenCalledOnce();
 });
+
+it('R12 a held stroke asks the pick to continue past the Plane edge; hover and the press do not', () => {
+  const element = document.createElement('canvas');
+  element.setPointerCapture = vi.fn();
+  element.hasPointerCapture = () => false;
+  const host = { element, scene: { orbitFilter: () => null, setOrbitFilter: vi.fn(), onValuesChange: () => () => undefined,
+    planePoint: () => null, paintSurface: () => ({ tilingX: 1, tilingY: 1 }) } };
+  const pointAt = vi.fn((e: PointerEvent) => ({ x: e.clientX / 100, y: .5 }));
+  const plane = { surface: { pointAt, liftAt: () => 0 }, guides: { show: vi.fn() }, preview: vi.fn(), settle: vi.fn(), dispose: vi.fn() };
+  attachPullGestures(host as unknown as Parameters<typeof attachPullGestures>[0],
+    plane as unknown as Parameters<typeof attachPullGestures>[1], () => ({
+      brush: { radius: 28, strength: 85, detail: 75 }, change: vi.fn(), strokes: [], blocked: false, drag: vi.fn(), append: vi.fn(), interrupt: vi.fn(),
+    }));
+  const send = (type: string, x: number, init: Partial<PointerEventInit> = {}) =>
+    element.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: 50, ...init }));
+  send('pointermove', 5);
+  expect(pointAt).toHaveBeenLastCalledWith(expect.anything(), false);
+  send('pointerdown', 5, { buttons: 1 });
+  expect(pointAt).toHaveBeenLastCalledWith(expect.anything());
+  send('pointermove', 120, { buttons: 1 });
+  expect(pointAt).toHaveBeenLastCalledWith(expect.anything(), true);
+  send('pointerup', 120);
+  expect(pointAt).toHaveBeenLastCalledWith(expect.anything(), true);
+});

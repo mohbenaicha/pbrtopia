@@ -58,3 +58,20 @@ describe('materialgen/compositing height proxy (R26 R27)', () => {
     expect(proxy(-0.25, 0.25)).toBeCloseTo(1, 6);
   });
 });
+
+describe('materialgen/compositing surface pick past the edge (R27, push-pull R12)', () => {
+  it('R12 unbounded picks continue past the Plane edge on the same plane', () => {
+    const hit = pickSurface([0.8, 0, 1], [0, 0, -1], flatField(), false)!;
+    expect(hit.x).toBeCloseTo(1.3, 6);
+    expect(hit.y).toBeCloseTo(0.5, 6);
+  });
+
+  it('R12 the default pick still returns null off the Plane', () => {
+    expect(pickSurface([0.8, 0, 1], [0, 0, -1], flatField())).toBeNull();
+  });
+
+  it('R12 the unbounded pick scales by tiling like the bounded one', () => {
+    const hit = pickSurface([-0.75, 0, 1], [0, 0, -1], flatField({ tilingX: 2 }), false)!;
+    expect(hit.x).toBeCloseTo(-0.5, 6);
+  });
+});

@@ -20,6 +20,24 @@ float pullBoundary(vec2 p, vec4 h, float r, float k) {
   // Solve the falloff below for zero weight, including its circular core.
   float boundary=d>0.?core+d/length(offset/(vec2(reach,breadth)-core)):reach;
   return d-boundary;
+}
+
+// R12: the boundary of the nearest image of the stroke, the images being whole-side shifts of it
+// that the stroke's box (widened by margin) reaches at p. p stays unwrapped.
+float pullBoundaryWrapped(vec2 p, vec4 h, float r, float k, float margin) {
+  float travel=length(h.zw);
+  if(travel<=0.)return 100.;
+  float reach=r+k*min(1.55*travel,5.*r);
+  vec2 centre=h.xy-h.zw*.5;
+  vec2 span=abs(h.zw)*.5+reach+margin;
+  vec2 lo=ceil(p-centre-span),hi=floor(p-centre+span);
+  float best=100.;
+  for(float sy=lo.y;sy<=hi.y;sy+=1.)
+    for(float sx=lo.x;sx<=hi.x;sx+=1.){
+      float b=pullBoundary(p-vec2(sx,sy),h,r,k);
+      if(abs(b)<abs(best))best=b;
+    }
+  return best;
 }`;
 // Input row zero stays at v=0. Inverse steps compose before the one source lookup.
 export const PULL_FRAGMENT = `${SRGB_ENCODE}
@@ -46,26 +64,42 @@ void main(){
     float reach=r+k*min(1.55*travel,5.*r);
     bool guide=guidePixel>0. && i==count-1 && travel>0.;
     float margin=guide?3.*guidePixel:0.;
-    if(any(greaterThan(abs(p-h.xy+h.zw*.5),abs(h.zw)*.5+reach+margin)))continue;
+    if(travel<=0.)continue;
     int steps=int(min(64.,ceil(length(h.zw)/(.38*r))));
     vec2 delta=h.zw/float(max(1,steps));
     vec2 axis=h.zw/max(travel,1e-10);
     float breadth=r+k*min(1.05*travel,3.*r);
     float core=mix(.16,.45,k)*r;
-    if(guide)edge=abs(pullBoundary(p,h,r,k))/guidePixel;
-    for(int j=0;j<steps;j++){
-      float weight=1.-smoothstep(.16,1.,distance(p,h.xy-float(j)*delta)/r);
-      if(k>0.){
-        vec2 q=p-(h.xy-float(j)*delta);
-        float along=dot(q,axis);
-        vec2 offset=vec2(along,dot(q,vec2(-axis.y,axis.x)));
-        // Translate the inner disk intact, then ease out to an ellipse.
-        float d=length(offset);
-        float t=max(0.,d-core)/max(d,1e-10);
-        weight=1.-smoothstep(0.,1.,length(offset*t/(vec2(reach,breadth)-core)));
-        restore=max(restore,k*weight*min(1.,travel/r));
+    if(guide)edge=abs(pullBoundaryWrapped(p,h,r,k,margin))/guidePixel;
+    // R12: every whole-side image of the stroke that reaches the position p has now, in ascending y then x.
+    // p is never wrapped here: the sampler repeats, and wrapping first would break mip selection at the seam.
+    vec2 centre=h.xy-h.zw*.5;
+    vec2 span=abs(h.zw)*.5+reach;
+    vec2 lo=ceil(p-centre-span),hi=floor(p-centre+span);
+    vec2 from=h.xy-h.zw;
+    for(float sy=lo.y;sy<=hi.y;sy+=1.){
+      for(float sx=lo.x;sx<=hi.x;sx+=1.){
+        vec2 shift=vec2(sx,sy);
+        vec2 c=p-shift;
+        // Skip images whose swept path is farther than the reach.
+        float along0=clamp(dot(c-from,h.zw)/dot(h.zw,h.zw),0.,1.);
+        if(length(c-from-along0*h.zw)>reach)continue;
+        for(int j=0;j<steps;j++){
+          float weight=1.-smoothstep(.16,1.,distance(c,h.xy-float(j)*delta)/r);
+          if(k>0.){
+            vec2 q=c-(h.xy-float(j)*delta);
+            float along=dot(q,axis);
+            vec2 offset=vec2(along,dot(q,vec2(-axis.y,axis.x)));
+            // Translate the inner disk intact, then ease out to an ellipse.
+            float d=length(offset);
+            float t=max(0.,d-core)/max(d,1e-10);
+            weight=1.-smoothstep(0.,1.,length(offset*t/(vec2(reach,breadth)-core)));
+            restore=max(restore,k*weight*min(1.,travel/r));
+          }
+          c-=delta*weight;
+        }
+        p=c+shift;
       }
-      p-=delta*weight;
     }
   }
   vec4 result=texture2D(picture,p);

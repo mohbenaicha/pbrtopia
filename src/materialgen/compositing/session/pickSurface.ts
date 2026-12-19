@@ -21,9 +21,10 @@ const EPSILON = 1e-9;
 
 /**
  * Compositing R27: the picture coordinate (plane uv x tiling, unwrapped) where a ray meets the displaced Plane, or null. The ray is marched through the slab the
- * surface can lie in, 96 steps, then refined by bisection; a flat plane is the plain intersection. Pure.
+ * surface can lie in, 96 steps, then refined by bisection; a flat plane is the plain intersection. Pure. `bounded` false continues the same repeating surface past
+ * the Plane's edge (push-pull R12, a held drag); the default returns null off the Plane (R32).
  */
-export function pickSurface(origin: Vec3, direction: Vec3, field: PickField): Point | null {
+export function pickSurface(origin: Vec3, direction: Vec3, field: PickField, bounded = true): Point | null {
   if (direction[2] >= -EPSILON) return null; // looking up or sideways cannot reach a surface below
   const top = Math.max(field.bias, field.scale + field.bias);
   const bottom = Math.min(field.bias, field.scale + field.bias);
@@ -44,7 +45,7 @@ export function pickSurface(origin: Vec3, direction: Vec3, field: PickField): Po
       let high = t; // at or below it
       if (step > 0) for (let index = 0; index < BISECTIONS; index += 1) { const middle = (low + high) / 2; if (above(middle) <= EPSILON) high = middle; else low = middle; }
       const hit = at(step === 0 ? tEnter : high);
-      return inside(hit) ? { x: (hit[0] + 0.5) * field.tilingX, y: (hit[1] + 0.5) * field.tilingY } : null;
+      return !bounded || inside(hit) ? { x: (hit[0] + 0.5) * field.tilingX, y: (hit[1] + 0.5) * field.tilingY } : null;
     }
     previous = t;
   }

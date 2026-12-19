@@ -103,7 +103,7 @@ export function attachPullGestures(host: PaintHost, plane: Plane, input: () => P
   const move = (e: PointerEvent): void => {
     if (input().blocked || e.pointerType === 'touch' || !e.isPrimary || (pointer !== null && pointer !== e.pointerId)) return;
     if (pointer === null && e.buttons) return;
-    last = surface.pointAt(e);
+    last = surface.pointAt(e, start !== null); // R12: a held drag keeps tracking past the Plane's edge
     if (start) {
       if (last) updateStroke(last);
       guide();
@@ -125,7 +125,7 @@ export function attachPullGestures(host: PaintHost, plane: Plane, input: () => P
     if (pointer === null || (e && pointer !== e.pointerId)) return;
     const accept = e?.type === 'pointerup' && !input().blocked;
     if (start && accept) {
-      last = surface.pointAt(e);
+      last = surface.pointAt(e, true);
       if (last) updateStroke(last);
     }
     if (start && accept && lastStroke) input().append(lastStroke);

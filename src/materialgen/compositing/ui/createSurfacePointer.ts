@@ -10,7 +10,7 @@ const PROXY_INTERVAL_MS = 100;
 
 export interface SurfacePointer {
   /** The picture point under a pointer event, or null off the plane or the picture (compositing R32). */
-  pointAt(event: { clientX: number; clientY: number }): Point | null;
+  pointAt(event: { clientX: number; clientY: number }, beyondEdge?: boolean): Point | null;
   /** The height above the plane at which something that follows the surface at `point` is drawn. */
   liftAt(point: Point): number;
   /** The painted height changed: the proxy the pick reads is out of date. */
@@ -40,12 +40,12 @@ export function createSurfacePointer(options: SurfacePointerOptions): SurfacePoi
     if (bytes !== null) heightAt = createHeightProxy(bytes, PROXY_SIDE);
   };
   return {
-    pointAt(event) {
+    pointAt(event, beyondEdge = false) {
       const rect = element.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return null;
       const ray = scene.planeRay(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
       if (ray === null) return null;
-      return pickSurface(ray.origin, ray.direction, { height: heightAt, ...scene.paintSurface() });
+      return pickSurface(ray.origin, ray.direction, { height: heightAt, ...scene.paintSurface() }, !beyondEdge);
     },
     liftAt(point) {
       const surface = scene.paintSurface();

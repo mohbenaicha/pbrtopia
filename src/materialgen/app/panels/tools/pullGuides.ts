@@ -1,6 +1,7 @@
 import { Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4, type Texture } from 'three';
 import { PULL_BOUNDARY, type PullStroke } from '@mat/imageops';
 import type { PaintHost } from '@mat/preview';
+import { buildPullGuideFragment } from './pullGuideShader';
 
 // Draw both guides in the Plane's local frame. Never write markers into a material texture.
 export function createPullGuides(host: PaintHost, height?: Texture) {
@@ -21,25 +22,7 @@ export function createPullGuides(host: PaintHost, height?: Texture) {
         p.z+=texture2D(heights,tile).r*displacement.x+displacement.y;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
-    fragmentShader: `
-      ${PULL_BOUNDARY}
-      varying vec2 tile;
-      uniform vec3 cursor;
-      uniform vec4 stroke;
-      uniform float detail;
-      void main(){
-        vec2 picture=vec2(fract(tile.x),1.-fract(tile.y));
-        float white=distance(tile,cursor.xy)-cursor.z;
-        float gold=pullBoundary(picture,stroke,cursor.z,detail);
-        float pixel=max(1e-6,length(fwidth(tile))*.7);
-        float w=abs(white)/pixel;
-        float g=abs(gold)/pixel;
-        float d=min(w,g);
-        if(d>2.)discard;
-        vec3 colour=w<g?vec3(1.):vec3(1.,.72,.18);
-        gl_FragColor=vec4(mix(colour,vec3(.025),smoothstep(.3,1.2,d)),1.-smoothstep(.65,2.,d));
-        #include <colorspace_fragment>
-      }`,
+    fragmentShader: buildPullGuideFragment(PULL_BOUNDARY),
   });
   const mesh = new Mesh(new PlaneGeometry(1, 1, 128, 128), material);
   mesh.visible = false;
