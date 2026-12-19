@@ -18,6 +18,7 @@ import { READ_ONLY_REASON } from './generateReason';
 import { CARD_SLOTS } from './slotCards';
 import { useGeometryTools, type HeldToolView } from './tools/useGeometryTools';
 import { usePaintTool } from './tools/usePaintTool';
+import { PullButton, PullPanel } from './tools/PullPanel';
 import { useStoredPicture } from './useMapPictures';
 import { useUndoShortcut } from './useUndoShortcut';
 
@@ -74,7 +75,8 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
   const [paintOpen, setPaintOpen] = useState(false); // the splat painter's session (compositing R2): exclusive with every other op
   useRevealOnTour(REVEAL_MAP_ACTIONS, { open: () => setTourActions(true), close: () => setTourActions(false) });
   const [working, setWorking] = useState(false); // Swap diagonals or Regenerate is running: they have no dialog but are ops too
-  const dialogOpen = filtering !== null || aoToolOpen || normalToolOpen;
+  const [pullPanelOpen, setPullPanelOpen] = useState(false);
+  const dialogOpen = filtering !== null || aoToolOpen || normalToolOpen || pullPanelOpen;
   const opOpen = dialogOpen || geometryToolOpen || paintOpen || working; // imageops R9: one op at a time
   const exclusive = async (work: () => Promise<void>): Promise<void> => {
     setWorking(true);
@@ -252,8 +254,12 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
           <button type="button" className="map-message__dismiss" onClick={controller.dismissMessage}>Dismiss</button>
         </p>
       )}
-      <Disclosure title="Maps" open={mapsOpen} onOpenChange={setMapsOpen} keepMounted tutorial="maps-tools" actions={<>{geometryTools.buttons}{paintTool.button}</>}>
-        {geometryTools.panel ?? paintTool.panel ?? (
+      <Disclosure title="Maps" open={mapsOpen} onOpenChange={setMapsOpen} keepMounted tutorial="maps-tools" actions={<>
+        {geometryTools.buttons}
+        {paintTool.button}
+        <PullButton state={state} canWrite={canWrite} busy={busy.size > 0} opOpen={opOpen} onOpen={() => { setMapsOpen(true); setPullPanelOpen(true); }} />
+      </>}>
+        {geometryTools.panel ?? paintTool.panel ?? (pullPanelOpen ? <PullPanel state={state} colorMode={colorMode} controller={controller} canWrite={canWrite} readBlob={readBlob} openPull={sessions.openPull} onClose={() => setPullPanelOpen(false)} /> : (
           <div className="map-grid" data-tutorial="maps-grid" data-tour-actions={tourActions ? '' : undefined} ref={gridRef}>
             {CARD_SLOTS.map((slot, index) => (
               <Fragment key={slot}>
@@ -272,7 +278,7 @@ export function MapCards({ state, colorMode, canWrite, controller, readBlob, ses
               </Fragment>
             ))}
           </div>
-        )}
+        ))}
       </Disclosure>
       {paintTool.overlays}
       <ConfirmDialog

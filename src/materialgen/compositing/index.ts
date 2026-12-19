@@ -11,5 +11,8 @@ export { createPaintController, type CloneView, type PaintController, type Paint
 export { PaintToolPanel } from './ui/PaintToolPanel';
 export { CLONE_SHORTCUTS, PAINT_SHORTCUTS } from './ui/paintShortcuts';
 export { LEFT_PANEL_FLOOR } from './ui/paintLayout';
+export { createSurfacePointer, type SurfacePointer } from './ui/createSurfacePointer';
+export { isEditableTarget } from './ui/brushGestures';
+export { advanceAxisLock, beginAxisLock, type AxisLock } from './plan/axisLock';
 export { ShapePicker } from './ui/ShapePicker';
 export { MaterialPicker } from './ui/MaterialPicker';

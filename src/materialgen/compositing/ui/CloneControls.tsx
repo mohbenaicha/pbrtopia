@@ -40,7 +40,7 @@ export function CloneControls({ view, size, onSize, onSettings, onScale, onClone
       <PaintTip tip="cloneStrength"><Slider label="Strength" layout="row" value={view.settings.strength} min={0} max={1} step={0.01} format={twoDecimals} resetTo={1} onChange={(strength) => onSettings({ strength })} /></PaintTip>
       <div className="clone-controls__buttons">
         <PaintTip tip="clone" layout="inline"><Button variant="secondary" disabled={cloneReason !== undefined} {...(cloneReason ? { title: cloneReason } : {})} onClick={onClone}>Clone</Button></PaintTip>
-        <PaintTip tip="confirm" layout="inline"><Button variant="primary" disabled={confirmReason !== undefined} {...(confirmReason ? { title: confirmReason } : {})} onClick={onConfirm}>Confirm</Button></PaintTip>
+        <PaintTip tip="confirm" layout="inline"><Button variant="secondary" disabled={confirmReason !== undefined} {...(confirmReason ? { title: confirmReason } : {})} onClick={onConfirm}>Confirm</Button></PaintTip>
       </div>
     </div>
   );

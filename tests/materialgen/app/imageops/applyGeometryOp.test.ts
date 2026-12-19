@@ -73,3 +73,9 @@ describe('app imageops applyGeometryOp', () => {
     expect(given.applyEdits).not.toHaveBeenCalled();
   });
 });
+
+it('R7 R8 Push / pull skips labels and submits no partial group on a missing picture', async () => {
+  const given = ports({readPixels: vi.fn(async key => key==='h1'?null:grey(0))});
+  expect((await run(given,'Push / pull')).ok).toBe(false);
+  expect(given.applyEdits).not.toHaveBeenCalled();
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { WebGLRenderer } from 'three';
+import { createPullRenderer, type MapInput, type PullRenderer } from '@mat/imageops';
 import {
   blendEdgesMap, createAoSession, createFilterSession, createGpuContext, createNormalSession, mirrorMap, scaleRectToSquare, swapDiagonals,
   type AoSource, type CropRect, type EditMapKind, type EditValues, type FilterSession, type GpuContext, type MirrorPlan, type OpSession, type PixelImage, type SeamParams,
@@ -15,6 +16,7 @@ export interface GeometryOps {
 
 /** Opens op sessions on a map's working copy (imageops R7, R9). The dialogs depend on this, not on the graphics card. */
 export interface ImageopsSessions {
+  openPull(input: MapInput): PullRenderer;
   openFilter(image: PixelImage, kind: EditMapKind, albedo?: PixelImage): Promise<FilterSession>; // the albedo is a normal map's colour mixin source (imageops R84)
   openAo(image: PixelImage, source: AoSource): Promise<OpSession<EditValues>>;
   openNormal(image: PixelImage): Promise<OpSession<EditValues>>; // the height map's working copy; no graphics context (normal-from-height R10)
@@ -44,6 +46,7 @@ export function useImageopsSessions(): ImageopsSessions {
       return gpu.current.context;
     };
     return {
+      openPull: (input) => createPullRenderer(context(), input),
       openFilter: async (image, kind, albedo) => createFilterSession(context(), { image, kind, ...(albedo ? { albedo } : {}) }),
       openAo: async (image, source) => createAoSession(context(), { image, source }),
       openNormal: async (image) => createNormalSession({ image }),

@@ -153,7 +153,7 @@
 .clone-controls__buttons {
   display: flex;
   gap: var(--space-2);
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 /* Compositing R44: the controls that follow a switch sit indented under it. */

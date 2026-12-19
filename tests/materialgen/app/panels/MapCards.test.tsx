@@ -34,7 +34,7 @@ function show(extra: { canWrite?: boolean; state?: MapsState; normalParams?: Rec
     download: vi.fn(),
   } as unknown as MapsController;
   const sessions = {
-    openFilter: vi.fn(),
+    openPull: vi.fn(), openFilter: vi.fn(),
     openAo: vi.fn(),
     openNormal: vi.fn(),
     geometry: {
@@ -197,5 +197,39 @@ describe('materialgen/app MapCards: the normal map from the height map', () => {
     await act(async () => finish(true));
     await waitFor(() => expect(onNormalParamsChange).toHaveBeenCalledWith({ blur: 1, strength: 60 }));
     await waitFor(() => expect(screen.queryByText('Generate normal map')).toBeNull());
+  });
+});
+
+describe('Push / pull', () => {
+  it('R1 R2 R6 opens beside Paint, blocks other edits and cancels without writing', () => {
+    const { controller } = show();
+    fireEvent.click(button('Push / pull'));
+    const dialog = screen.getByRole('region', { name: 'Push / pull' });
+    expect(button('Crop').disabled).toBe(true);
+    expect(within(dialog).getByRole('slider', {name: 'Preserve Detail'}).getAttribute('value')).toBe('75');
+    expect((within(dialog).getByRole('button', { name: 'Done' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByText(/Apply to/)).toBeNull();
+    fireEvent.click(within(dialog).getByText('Cancel'));
+    expect(button('Push / pull').disabled).toBe(false);
+    expect(controller.applyEdits).not.toHaveBeenCalled();
+  });
+  it('R11 Undo and Redo are the Paint icon buttons and the panel has no instruction line', () => {
+    show();
+    fireEvent.click(button('Push / pull'));
+    const dialog = screen.getByRole('region', { name: 'Push / pull' });
+    for (const name of ['Undo', 'Redo']) {
+      const control = within(dialog).getByRole('button', { name });
+      expect(control.textContent).toBe('');
+      expect(control.querySelector('svg')).not.toBeNull();
+    }
+    expect(within(dialog).queryByText(/Drag on the Plane/)).toBeNull();
+  });
+  it('R1 blocks read-only projects', () => {
+    show({canWrite:false});
+    expect(button('Push / pull').disabled).toBe(true);
+  });
+  it('R1 blocks projects with only labels', () => {
+    show({state:{size:1024,maps:{labels:record('l')}} as unknown as MapsState});
+    expect(button('Push / pull').disabled).toBe(true);
   });
 });

@@ -114,6 +114,7 @@ export function usePaintTool(input: PaintToolInput): { button: ReactNode; panel:
 
   // R3: leaving with strokes asks; the mesh picker asks through the bridge.
   useEffect(() => {
+    if (phase === 'idle') return;
     bridge.setMeshGuard(async () => {
       const open = session.current;
       if (open === null) return true;
@@ -122,9 +123,10 @@ export function usePaintTool(input: PaintToolInput): { button: ReactNode; panel:
       return true;
     });
     return () => bridge.setMeshGuard(null);
-  }, [bridge, askDiscard, closeSession]);
+  }, [bridge, askDiscard, closeSession, phase]);
   useEffect(() => {
-    bridge.setShortcuts(phase === 'open' ? (tool === 'clone' ? CLONE_SHORTCUTS : PAINT_SHORTCUTS) : null); // app/shortcuts R6: the Shortcuts panel lists the painter's gestures while it is open
+    if (phase !== 'open') return;
+    bridge.setShortcuts(tool === 'clone' ? CLONE_SHORTCUTS : PAINT_SHORTCUTS);
     return () => bridge.setShortcuts(null);
   }, [bridge, phase, tool]);
   useEffect(() => {

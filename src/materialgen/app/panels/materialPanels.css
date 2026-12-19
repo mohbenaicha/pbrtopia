@@ -107,6 +107,28 @@
   min-width: 0;
 }
 
+/* Keep the Maps title and all six tools in the narrow left panel. Only the
+   horizontal padding of the targets contracts. Icons retain their usual size. */
+.material-slots > .ui-disclosure > .ui-disclosure__bar {
+  gap: 0;
+  padding-right: var(--space-1);
+}
+
+.material-slots > .ui-disclosure > .ui-disclosure__bar > .ui-disclosure__header {
+  min-width: max-content;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+}
+
+.material-slots > .ui-disclosure > .ui-disclosure__bar > .ui-icon-button__tip {
+  flex: 0 1 var(--control-height);
+  min-width: 0;
+}
+
+.material-slots > .ui-disclosure > .ui-disclosure__bar .ui-icon-button {
+  width: 100%;
+}
+
 /* What the maps controller reports after an operation (maps R17, R43). */
 .map-message {
   margin: 0;

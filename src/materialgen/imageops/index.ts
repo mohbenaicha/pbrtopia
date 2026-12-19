@@ -29,3 +29,6 @@ export { ControlRow } from './ui/ControlRow';
 export { OpDialog } from './ui/OpDialog';
 export { ToolPanel } from './ui/ToolPanel';
 export { APPLY_FAILED_MESSAGE, COMMIT_FAILED_MESSAGE, useOpSession, type OpSessionState } from './ui/useOpSession';
+export { createPullRenderer, type PullRenderer } from './pull/pullRenderer';
+export { appendStroke, computeStroke, MAX_STROKES, type PullHistory, type PullStart, type PullStroke } from './pull/strokes';
+export { PULL_BOUNDARY } from './pull/pullShader';

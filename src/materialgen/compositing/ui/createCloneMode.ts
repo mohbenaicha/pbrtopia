@@ -6,8 +6,10 @@ import { planHighlightLine, planHighlightMove, startHighlightStroke, type Highli
 import { createCloneEngine, DEFAULT_CLONE_SETTINGS, type CloneEngine, type CloneSettings } from '../clone/createCloneEngine';
 import { BRUSH_CONTROLS, type BrushParams } from '../plan/brushParams';
 import type { Point } from '../plan/planStamps';
+import { createAltAxisAnchor } from '../plan/axisLock';
 import { resizeByPointer } from '../plan/resizeByPointer';
-import { createModifierTracker, createResizeAnchor, createWheelNotches, isEditableTarget, leavesEnterToFocus } from './brushGestures';
+import { strengthByPointer } from '../plan/strengthByPointer';
+import { createModifierTracker, createWheelNotches, isEditableTarget, leavesEnterToFocus } from './brushGestures';
 import { createCloneOverlay, type CloneOverlay } from './createCloneOverlay';
 import { createHandleLayer, type HandleLayer } from './createHandleLayer';
 import type { PaintWorkspace } from './createPaintWorkspace';
@@ -57,7 +59,7 @@ export function createCloneMode(options: CloneModeOptions): CloneMode {
   const { session, surface, host } = workspace;
   const { scene, element } = host;
   const modifiers = createModifierTracker();
-  const resize = createResizeAnchor();
+  const resize = createAltAxisAnchor();
   const wheel = createWheelNotches();
   const listeners = new Set<() => void>();
   let engine: CloneEngine | null = null;
@@ -216,11 +218,24 @@ export function createCloneMode(options: CloneModeOptions): CloneMode {
     refresh();
   };
 
-  // clone R5, R24: Alt held and no button down, the sideways movement resizes the ghost (compositing R73), or scales the floating copy
+  function applySettings(patch: Partial<CloneSettings>): void {
+    settings = { ...settings, ...patch };
+    engine?.setSettings(patch);
+    refresh();
+  }
+
+  // clone R5, R24, R31: Alt held and no button down, the sideways movement resizes the ghost (compositing R73), or scales the floating copy;
+  // moving up or down changes Strength. One axis is read at a time (push / pull R10).
   const resizeWithAlt = (event: PointerEvent): void => {
     if (engine === null) return;
-    const dx = resize.move(event, run !== null || drag !== null);
-    if (dx === null) return;
+    const moved = resize.move(event, run !== null || drag !== null);
+    if (moved === null) return;
+    if (moved.axis === 'y') {
+      const strength = strengthByPointer(settings.strength, moved.delta);
+      if (strength !== settings.strength) applySettings({ strength });
+      return;
+    }
+    const dx = moved.delta;
     const floatingNow = engine.floating();
     const placed = engine.placement();
     if (floatingNow !== null && placed !== null) {
@@ -368,11 +383,7 @@ export function createCloneMode(options: CloneModeOptions): CloneMode {
     },
     lift: clone,
     confirm,
-    setSettings(patch) {
-      settings = { ...settings, ...patch };
-      engine?.setSettings(patch);
-      refresh();
-    },
+    setSettings: applySettings,
     setScalePercent(percent) {
       const placed = engine?.placement() ?? null;
       if (placed !== null) moveCopy({ ...placed, scale: percent / 100 });

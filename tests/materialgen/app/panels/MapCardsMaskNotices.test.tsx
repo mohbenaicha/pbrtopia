@@ -36,7 +36,7 @@ function show(state: MapsState, extra: { colorMode?: 'albedo' | 'diffuse'; canWr
     changeSize: vi.fn(),
     download: vi.fn(),
   } as unknown as MapsController;
-  const sessions = { openFilter: vi.fn(), openAo: vi.fn(), openNormal: vi.fn(), geometry: { crop: vi.fn(), mirror: vi.fn(), swap: vi.fn(), seam: vi.fn() } };
+  const sessions = { openPull: vi.fn(), openFilter: vi.fn(), openAo: vi.fn(), openNormal: vi.fn(), geometry: { crop: vi.fn(), mirror: vi.fn(), swap: vi.fn(), seam: vi.fn() } };
   const props = { colorMode: extra.colorMode ?? 'albedo', canWrite: extra.canWrite ?? true, controller, readBlob, sessions, aoParams: undefined, onAoParamsChange: vi.fn(), normalParams: undefined, onNormalParamsChange: vi.fn(), onToolViewChange: vi.fn(), tiling: { x: 1, y: 1 }, onTilingChange: vi.fn() };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const view = render(<MapCards state={state} {...(props as any)} />);
@@ -359,4 +359,26 @@ describe('materialgen/mask-notices R1 focus after the strip closes', () => {
       expect(colourCard().contains(document.activeElement)).toBe(true);
     }
   });
+});
+
+it('R2 R8 Push / pull warns about labels and invalidates the session if the source changes', () => {
+  const { controller, rerender } = show(masked());
+  fireEvent.click(button('Push / pull'));
+  const dialog = screen.getByRole('region', { name: 'Push / pull' });
+  expect(within(dialog).getByText(NOTE)).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const next = masked();
+  next.maps.normal = record('replacement');
+  rerender(next);
+  expect(screen.queryByRole('region', { name: 'Push / pull' })).toBeNull();
+  expect(controller.refuse).toHaveBeenCalledWith('The maps changed. Push / pull was cancelled.');
+  expect(controller.applyEdits).not.toHaveBeenCalled();
+});
+
+it('R1 R8 Push / pull closes without writing when write access is revoked', () => {
+  const { controller, rerender } = show(unmasked);
+  fireEvent.click(button('Push / pull'));
+  rerender(unmasked, {canWrite:false});
+  expect(screen.queryByRole('region', { name: 'Push / pull' })).toBeNull();
+  expect(controller.applyEdits).not.toHaveBeenCalled();
 });

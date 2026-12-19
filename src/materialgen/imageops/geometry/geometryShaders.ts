@@ -2,7 +2,7 @@ import { SEAM_GLSL } from './seamGlsl';
 
 // Imageops R24-R40: the fragment shaders of the geometry ops. Texel (x, y) is row y of the pixel array (v = (y + 0.5) / size).
 
-const SRGB_ENCODE = `
+export const SRGB_ENCODE = `
 vec3 encodeSrgb(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));

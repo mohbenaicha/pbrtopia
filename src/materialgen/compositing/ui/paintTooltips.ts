@@ -28,7 +28,7 @@ export const PAINT_TOOLTIPS = {
   cloneSize: { heading: 'Size', text: 'How large the highlight brush is, as a fraction of the picture. Hold Alt and move the mouse sideways to resize.' },
   scale: { heading: 'Scale', text: 'How large the copy is, in percent of the area you highlighted. You can also drag a corner of the copy.' },
   cloneHardness: { heading: 'Hardness', text: 'How the edge of the copy fades into what is under it. 1 keeps the edge as you painted it, 0 fades it softly over a quarter of the brush size.' },
-  cloneStrength: { heading: 'Strength', text: 'How much of the copy shows. 1 replaces what is under it, 0 changes nothing.' },
+  cloneStrength: { heading: 'Strength', text: 'How much of the copy shows. 1 replaces what is under it, 0 changes nothing. Hold Alt and move the mouse up or down to change it.' },
   clone: { heading: 'Clone', text: 'Lifts the highlighted area into a copy you can drag, turn and scale. Enter does the same.' },
   confirm: { heading: 'Confirm', text: 'Puts the copy down and keeps the highlight, so you can copy it again. Enter does the same. Undo takes it back.' },
   done: { heading: 'Done', text: 'Keeps the painted maps and leaves the paint tool.' },
